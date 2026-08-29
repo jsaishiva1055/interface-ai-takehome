@@ -1,0 +1,57 @@
+{
+  "name": "get_savings_balance",
+  "version": "1.1",
+  "inputs": [
+    {
+      "name": "member_id",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "savings_balance",
+      "type": "string"
+    }
+  ],
+  "steps": [
+    {
+      "action": "fill",
+      "target": {
+        "primary": "#member-id",
+        "strategy": "css_id",
+        "fallback": null
+      },
+      "value": "{{member_id}}",
+      "output": null
+    },
+    {
+      "action": "click",
+      "target": {
+        "primary": "#search-button",
+        "strategy": "css_id",
+        "fallback": null
+      },
+      "value": null,
+      "output": null
+    },
+    {
+      "action": "extract",
+      "target": {
+        "primary": "#savings-balance",
+        "strategy": "css_id",
+        "fallback": null
+      },
+      "value": null,
+      "output": "savings_balance"
+    }
+  ],
+  "success_condition": {
+    "target": {
+      "primary": "#savings-balance",
+      "strategy": "css_id",
+      "fallback": null
+    },
+    "condition": "visible"
+  }
+}
