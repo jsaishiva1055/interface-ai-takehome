@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 
 from app.models import AgentAction
 from app.recorder import save_capability
+from app.safety import check_url, check_action
 
 
 load_dotenv()
@@ -105,18 +106,32 @@ def run_discovery():
 
         page.goto("http://127.0.0.1:8000")
 
+        # Safety check for current URL
+        url_allowed, message = check_url(page.url)
+
+        if not url_allowed:
+            browser.close()
+            raise RuntimeError(message)
+
         for step_number in range(10):
-            # Observe the current live page
             observation = get_page_observation(page)
 
             print()
             print("PAGE OBSERVATION")
             print(observation)
 
-            # Ask Gemini what to do next
             action = ask_gemini(goal, observation)
 
-            # Save the action Gemini discovered
+            # Safety check before Playwright executes the action
+            if action.action != "done":
+                action_allowed, message = check_action(action.action)
+
+                if not action_allowed:
+                    print()
+                    print("SAFETY BLOCK:", message)
+                    browser.close()
+                    return
+
             discovered_actions.append(action)
 
             print()
@@ -136,6 +151,15 @@ def run_discovery():
                 page.click(action.target)
                 page.wait_for_load_state("networkidle")
 
+                # Check the URL again after navigation
+                url_allowed, message = check_url(page.url)
+
+                if not url_allowed:
+                    print()
+                    print("SAFETY BLOCK:", message)
+                    browser.close()
+                    return
+
             elif action.action == "extract":
                 value = page.inner_text(action.target)
 
@@ -151,7 +175,6 @@ def run_discovery():
 
         browser.close()
 
-    # Save Gemini's discovered steps as a capability
     save_capability(
         discovered_actions,
         "artifacts/discovered_get_savings_balance.json"

@@ -7,6 +7,7 @@ from playwright.sync_api import (
 )
 
 from app.models import Capability
+from app.safety import check_url, check_action
 
 
 def load_capability(file_path):
@@ -58,11 +59,23 @@ def replay_capability(member_id):
         try:
             page.goto("http://127.0.0.1:8000")
 
+            # Safety check for the starting URL
+            url_allowed, message = check_url(page.url)
+
+            if not url_allowed:
+                raise RuntimeError(message)
+
             for step_number, step in enumerate(
                 capability.steps,
                 start=1
             ):
                 print("Running:", step.action, step.target)
+
+                # Safety check before every saved action
+                action_allowed, message = check_action(step.action)
+
+                if not action_allowed:
+                    raise RuntimeError(message)
 
                 step_log = {
                     "step": step_number,
@@ -96,6 +109,13 @@ def replay_capability(member_id):
 
                         page.wait_for_load_state("networkidle")
 
+                        # Check URL again after navigation
+                        url_allowed, message = check_url(page.url)
+
+                        if not url_allowed:
+                            raise RuntimeError(message)
+
+                        # Valid business outcome
                         if (
                             page.locator(
                                 "#member-not-found"
@@ -199,7 +219,7 @@ def replay_capability(member_id):
 
 
 if __name__ == "__main__":
-    result = replay_capability("99999")
+    result = replay_capability("67890")
 
     print()
     print("Replay result:")
