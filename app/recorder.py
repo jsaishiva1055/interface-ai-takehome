@@ -1,6 +1,21 @@
 import json
 
-from app.models import Capability, InputField, OutputField, ActionStep
+from app.models import (
+    Capability,
+    InputField,
+    OutputField,
+    ActionStep,
+    TargetSpec,
+    SuccessCondition,
+)
+
+
+def make_target(selector):
+    return TargetSpec(
+        primary=selector,
+        strategy="css_id",
+        fallback=None
+    )
 
 
 def save_capability(actions, file_path):
@@ -11,7 +26,7 @@ def save_capability(actions, file_path):
             steps.append(
                 ActionStep(
                     action="fill",
-                    target=action.target,
+                    target=make_target(action.target),
                     value="{{member_id}}"
                 )
             )
@@ -20,7 +35,7 @@ def save_capability(actions, file_path):
             steps.append(
                 ActionStep(
                     action="click",
-                    target=action.target
+                    target=make_target(action.target)
                 )
             )
 
@@ -28,14 +43,14 @@ def save_capability(actions, file_path):
             steps.append(
                 ActionStep(
                     action="extract",
-                    target=action.target,
+                    target=make_target(action.target),
                     output="savings_balance"
                 )
             )
 
     capability = Capability(
         name="get_savings_balance",
-        version="1.0",
+        version="1.1",
         inputs=[
             InputField(
                 name="member_id",
@@ -50,7 +65,10 @@ def save_capability(actions, file_path):
             )
         ],
         steps=steps,
-        success_target="#savings-balance"
+        success_condition=SuccessCondition(
+            target=make_target("#savings-balance"),
+            condition="visible"
+        )
     )
 
     with open(file_path, "w") as file:

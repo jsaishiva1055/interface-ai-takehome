@@ -1,0 +1,17 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "input": {
+    "member_id": "[REDACTED]"
+  },
+  "status": "hard_failure",
+  "success": false,
+  "message": "Replay failed unexpectedly",
+  "error": "Page.fill: Object of type TargetSpec is not JSON serializable",
+  "screenshot": "evidence/failure_20260829_134149.png",
+  "dom": "evidence/failure_20260829_134149.html",
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": 

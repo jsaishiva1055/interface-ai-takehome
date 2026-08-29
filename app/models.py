@@ -1,4 +1,5 @@
-from typing import List, Optional
+from typing import List, Optional, Literal
+
 from pydantic import BaseModel
 
 
@@ -13,25 +14,31 @@ class OutputField(BaseModel):
     type: str
 
 
+class TargetSpec(BaseModel):
+    primary: str
+    strategy: str = "css_id"
+    fallback: Optional[str] = None
+
+
 class ActionStep(BaseModel):
     action: str
-    target: str
+    target: TargetSpec
     value: Optional[str] = None
     output: Optional[str] = None
+
+
+class SuccessCondition(BaseModel):
+    target: TargetSpec
+    condition: str = "visible"
 
 
 class Capability(BaseModel):
     name: str
     version: str
-
     inputs: List[InputField]
     outputs: List[OutputField]
-
     steps: List[ActionStep]
-
-    success_target: str
-
-from typing import Literal
+    success_condition: SuccessCondition
 
 
 class AgentAction(BaseModel):

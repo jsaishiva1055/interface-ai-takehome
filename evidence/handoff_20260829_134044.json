@@ -1,0 +1,12 @@
+{
+  "type": "human_handoff",
+  "goal": "Find the savings balance for member 77777",
+  "current_step": 2,
+  "reason": "LegacyBank requires human verification",
+  "status": "completed",
+  "human_action": {
+    "action": "click",
+    "target": "#human-approve"
+  },
+  "result": "Human intervention completed and control returned to agent"
+}
