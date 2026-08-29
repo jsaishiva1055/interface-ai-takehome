@@ -13,9 +13,11 @@ def load_capability(file_path):
 
 
 def replay_capability(member_id):
-    capability = load_capability("artifacts/get_savings_balance.json")
+    capability = load_capability(
+        "artifacts/discovered_get_savings_balance.json"
+    )
 
-    values = {
+    inputs = {
         "member_id": member_id
     }
 
@@ -28,23 +30,24 @@ def replay_capability(member_id):
         page.goto("http://127.0.0.1:8000")
 
         for step in capability.steps:
+            print("Running:", step.action, step.target)
 
             if step.action == "fill":
                 value = step.value
 
                 if value == "{{member_id}}":
-                    value = values["member_id"]
+                    value = inputs["member_id"]
 
                 page.fill(step.target, value)
 
             elif step.action == "click":
                 page.click(step.target)
+                page.wait_for_load_state("networkidle")
 
             elif step.action == "extract":
                 page.wait_for_selector(step.target)
 
                 value = page.inner_text(step.target)
-
                 outputs[step.output] = value.strip()
 
         page.wait_for_selector(capability.success_target)
@@ -57,5 +60,6 @@ def replay_capability(member_id):
 if __name__ == "__main__":
     result = replay_capability("67890")
 
+    print()
     print("Replay result:")
     print(result)

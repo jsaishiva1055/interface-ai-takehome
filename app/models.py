@@ -30,4 +30,13 @@ class Capability(BaseModel):
     steps: List[ActionStep]
 
     success_target: str
-    
+
+from typing import Literal
+
+
+class AgentAction(BaseModel):
+    action: Literal["fill", "click", "extract", "done"]
+    target: Optional[str] = None
+    value: Optional[str] = None
+    output: Optional[str] = None
+    reason: str

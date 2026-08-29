@@ -1,0 +1,38 @@
+{
+  "name": "get_savings_balance",
+  "version": "1.0",
+  "inputs": [
+    {
+      "name": "member_id",
+      "type": "string",
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "name": "savings_balance",
+      "type": "string"
+    }
+  ],
+  "steps": [
+    {
+      "action": "fill",
+      "target": "#member-id",
+      "value": "{{member_id}}",
+      "output": null
+    },
+    {
+      "action": "click",
+      "target": "#search-button",
+      "value": null,
+      "output": null
+    },
+    {
+      "action": "extract",
+      "target": "#savings-balance",
+      "value": null,
+      "output": "savings_balance"
+    }
+  ],
+  "success_target": "#savings-balance"
+}
