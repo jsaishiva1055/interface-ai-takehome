@@ -1,0 +1,8 @@
+{
+  "type": "human_handoff",
+  "goal": "Find member savings balance",
+  "current_step": 2,
+  "reason": "Agent needs human help",
+  "status": "completed",
+  "result": "Human completed intervention"
+}
