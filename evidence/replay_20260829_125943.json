@@ -1,0 +1,32 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "input": {
+    "member_id": "67890"
+  },
+  "status": "success",
+  "success": true,
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": "#member-id",
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "click",
+      "target": "#search-button",
+      "status": "success"
+    },
+    {
+      "step": 3,
+      "action": "extract",
+      "target": "#savings-balance",
+      "status": "success"
+    }
+  ],
+  "outputs": {
+    "savings_balance": "$8,725.50"
+  }
+}

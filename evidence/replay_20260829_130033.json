@@ -1,0 +1,27 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "input": {
+    "member_id": "99999"
+  },
+  "status": "business_outcome",
+  "success": false,
+  "step": 2,
+  "expected": "#savings-balance",
+  "observed": "Member not found",
+  "message": "Member was not found",
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": "#member-id",
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "click",
+      "target": "#search-button",
+      "status": "business_outcome"
+    }
+  ]
+}

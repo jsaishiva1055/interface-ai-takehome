@@ -1,6 +1,10 @@
 import json
+from datetime import datetime
 
-from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import (
+    sync_playwright,
+    TimeoutError as PlaywrightTimeoutError,
+)
 
 from app.models import Capability
 
@@ -10,6 +14,29 @@ def load_capability(file_path):
         data = json.load(file)
 
     return Capability(**data)
+
+
+def save_evidence(result):
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    file_path = f"evidence/replay_{timestamp}.json"
+
+    with open(file_path, "w") as file:
+        json.dump(result, file, indent=2)
+
+    print("Evidence saved:", file_path)
+
+
+def run_with_retry(action_function, retries=1):
+    for attempt in range(retries + 1):
+        try:
+            return action_function()
+
+        except PlaywrightTimeoutError:
+            if attempt == retries:
+                raise
+
+            print("Temporary failure. Retrying...")
 
 
 def replay_capability(member_id):
@@ -22,6 +49,7 @@ def replay_capability(member_id):
     }
 
     outputs = {}
+    step_logs = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=False)
@@ -30,76 +58,148 @@ def replay_capability(member_id):
         try:
             page.goto("http://127.0.0.1:8000")
 
-            for step_number, step in enumerate(capability.steps, start=1):
+            for step_number, step in enumerate(
+                capability.steps,
+                start=1
+            ):
                 print("Running:", step.action, step.target)
 
-                if step.action == "fill":
-                    value = step.value
+                step_log = {
+                    "step": step_number,
+                    "action": step.action,
+                    "target": step.target,
+                    "status": "started"
+                }
 
-                    if value == "{{member_id}}":
-                        value = inputs["member_id"]
+                try:
+                    if step.action == "fill":
+                        value = step.value
 
-                    page.fill(step.target, value)
+                        if value == "{{member_id}}":
+                            value = inputs["member_id"]
 
-                elif step.action == "click":
-                    page.click(step.target)
-                    page.wait_for_load_state("networkidle")
+                        run_with_retry(
+                            lambda: page.fill(
+                                step.target,
+                                value,
+                                timeout=3000
+                            )
+                        )
 
-                    # Expected business outcome: member does not exist
-                    if page.locator("#member-not-found").count() > 0:
-                        message = page.inner_text("#member-not-found")
+                    elif step.action == "click":
+                        run_with_retry(
+                            lambda: page.click(
+                                step.target,
+                                timeout=3000
+                            )
+                        )
 
-                        return {
-                            "status": "business_outcome",
-                            "success": False,
-                            "step": step_number,
-                            "expected": capability.success_target,
-                            "observed": message.strip(),
-                            "message": "Member was not found"
-                        }
+                        page.wait_for_load_state("networkidle")
 
-                elif step.action == "extract":
-                    page.wait_for_selector(
-                        step.target,
-                        timeout=5000
-                    )
+                        if (
+                            page.locator(
+                                "#member-not-found"
+                            ).count() > 0
+                        ):
+                            message = page.inner_text(
+                                "#member-not-found"
+                            )
 
-                    value = page.inner_text(step.target)
-                    outputs[step.output] = value.strip()
+                            step_log["status"] = "business_outcome"
+                            step_logs.append(step_log)
+
+                            result = {
+                                "run_type": "replay",
+                                "capability": capability.name,
+                                "input": inputs,
+                                "status": "business_outcome",
+                                "success": False,
+                                "step": step_number,
+                                "expected": capability.success_target,
+                                "observed": message.strip(),
+                                "message": "Member was not found",
+                                "steps": step_logs
+                            }
+
+                            save_evidence(result)
+                            return result
+
+                    elif step.action == "extract":
+                        run_with_retry(
+                            lambda: page.wait_for_selector(
+                                step.target,
+                                timeout=3000
+                            )
+                        )
+
+                        value = page.inner_text(step.target)
+
+                        outputs[step.output] = value.strip()
+
+                    step_log["status"] = "success"
+                    step_logs.append(step_log)
+
+                except Exception as error:
+                    step_log["status"] = "failed"
+                    step_log["error"] = str(error)
+                    step_logs.append(step_log)
+
+                    raise
 
             page.wait_for_selector(
                 capability.success_target,
-                timeout=5000
+                timeout=3000
             )
 
-            return {
+            result = {
+                "run_type": "replay",
+                "capability": capability.name,
+                "input": inputs,
                 "status": "success",
                 "success": True,
+                "steps": step_logs,
                 "outputs": outputs
             }
 
+            save_evidence(result)
+            return result
+
         except PlaywrightTimeoutError as error:
-            return {
+            result = {
+                "run_type": "replay",
+                "capability": capability.name,
+                "input": inputs,
                 "status": "hard_failure",
                 "success": False,
                 "message": "Expected page element was not found",
-                "error": str(error)
+                "error": str(error),
+                "steps": step_logs
             }
 
+            save_evidence(result)
+            return result
+
         except Exception as error:
-            return {
+            result = {
+                "run_type": "replay",
+                "capability": capability.name,
+                "input": inputs,
                 "status": "hard_failure",
                 "success": False,
                 "message": "Replay failed unexpectedly",
-                "error": str(error)
+                "error": str(error),
+                "steps": step_logs
             }
+
+            save_evidence(result)
+            return result
 
         finally:
             browser.close()
 
 
 if __name__ == "__main__":
-    result = replay_capability("67890")
+    result = replay_capability("99999")
 
     print()
     print("Replay result:")
