@@ -4,6 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 from playwright.sync_api import sync_playwright
 
+from app.handoff import request_handoff
 from app.models import AgentAction
 from app.recorder import save_capability
 from app.safety import check_url, check_action
@@ -96,7 +97,7 @@ Return one structured action.
 
 
 def run_discovery():
-    goal = "Find the savings balance for member 12345"
+    goal = "Find the savings balance for member 77777"
 
     discovered_actions = []
 
@@ -106,7 +107,7 @@ def run_discovery():
 
         page.goto("http://127.0.0.1:8000")
 
-        # Safety check for current URL
+        # Check starting URL
         url_allowed, message = check_url(page.url)
 
         if not url_allowed:
@@ -122,7 +123,14 @@ def run_discovery():
 
             action = ask_gemini(goal, observation)
 
-            # Safety check before Playwright executes the action
+            print()
+            print("STEP:", step_number + 1)
+            print("ACTION:", action.action)
+            print("TARGET:", action.target)
+            print("VALUE:", action.value)
+            print("REASON:", action.reason)
+
+            # Safety check before executing the action
             if action.action != "done":
                 action_allowed, message = check_action(action.action)
 
@@ -132,14 +140,28 @@ def run_discovery():
                     browser.close()
                     return
 
-            discovered_actions.append(action)
+            # If Gemini points to something that does not exist,
+            # ask a human to intervene in the same browser.
+            if (
+                action.action != "done"
+                and action.target
+                and page.locator(action.target).count() == 0
+            ):
+                handoff_result = request_handoff(
+                    goal=goal,
+                    current_step=step_number + 1,
+                    reason=f"Target not found: {action.target}"
+                )
 
-            print()
-            print("STEP:", step_number + 1)
-            print("ACTION:", action.action)
-            print("TARGET:", action.target)
-            print("VALUE:", action.value)
-            print("REASON:", action.reason)
+                print()
+                print(
+                    "Human handoff:",
+                    handoff_result["status"]
+                )
+
+                continue
+
+            discovered_actions.append(action)
 
             if action.action == "fill":
                 page.fill(
@@ -151,7 +173,7 @@ def run_discovery():
                 page.click(action.target)
                 page.wait_for_load_state("networkidle")
 
-                # Check the URL again after navigation
+                # Check URL after navigation
                 url_allowed, message = check_url(page.url)
 
                 if not url_allowed:
@@ -159,6 +181,26 @@ def run_discovery():
                     print("SAFETY BLOCK:", message)
                     browser.close()
                     return
+
+                # Detect LegacyBank manual-review state
+                if page.locator("#manual-review").count() > 0:
+                    handoff_result = request_handoff(
+                        goal=goal,
+                        current_step=step_number + 1,
+                        reason="LegacyBank requires human verification",
+                        human_action="click",
+                        human_target="#human-approve"
+                    )
+
+                    print()
+                    print(
+                        "Human handoff:",
+                        handoff_result["status"]
+                    )
+
+                    # Human changes the SAME browser.
+                    # Continue the loop so Gemini sees the new page.
+                    continue
 
             elif action.action == "extract":
                 value = page.inner_text(action.target)

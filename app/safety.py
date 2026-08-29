@@ -7,19 +7,20 @@ ALLOWED_HOSTS = {
 
 ALLOWED_ROUTES = {
     "/",
-    "/search"
+    "/search",
+    "/approve",
 }
 
 ALLOWED_ACTIONS = {
     "fill",
     "click",
-    "extract"
+    "extract",
 }
 
 RISKY_ACTIONS = {
     "delete",
     "transfer_money",
-    "submit_payment"
+    "submit_payment",
 }
 
 
@@ -51,7 +52,7 @@ def redact_value(name, value):
         "ssn",
         "token",
         "secret",
-        "api_key"
+        "api_key",
     }
 
     if name.lower() in sensitive_names:

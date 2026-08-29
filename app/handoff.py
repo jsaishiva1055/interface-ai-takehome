@@ -12,7 +12,13 @@ def save_handoff_evidence(data):
     print("Handoff evidence saved:", file_path)
 
 
-def request_handoff(goal, current_step, reason):
+def request_handoff(
+    goal,
+    current_step,
+    reason,
+    human_action="manual_browser_intervention",
+    human_target=None
+):
     print()
     print("HUMAN HANDOFF REQUESTED")
     print("Goal:", goal)
@@ -35,7 +41,15 @@ def request_handoff(goal, current_step, reason):
     input()
 
     handoff_data["status"] = "completed"
-    handoff_data["result"] = "Human completed intervention"
+
+    handoff_data["human_action"] = {
+        "action": human_action,
+        "target": human_target
+    }
+
+    handoff_data["result"] = (
+        "Human intervention completed and control returned to agent"
+    )
 
     save_handoff_evidence(handoff_data)
 

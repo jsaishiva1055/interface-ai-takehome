@@ -1,0 +1,12 @@
+{
+  "type": "human_handoff",
+  "goal": "Find member savings balance",
+  "current_step": 2,
+  "reason": "Agent needs human help",
+  "status": "completed",
+  "human_action": {
+    "action": "manual_browser_intervention",
+    "target": null
+  },
+  "result": "Human intervention completed and control returned to agent"
+}

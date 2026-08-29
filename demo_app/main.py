@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse
 
 app = FastAPI()
 
+
 MEMBERS = {
     "12345": {
         "name": "John Smith",
@@ -14,6 +15,11 @@ MEMBERS = {
         "checking": "$2,100.00",
         "savings": "$8,725.50",
     },
+    "77777": {
+        "name": "Manual Review User",
+        "checking": "$500.00",
+        "savings": "$9,999.00",
+    },
 }
 
 
@@ -23,6 +29,7 @@ def page(content: str) -> str:
     <html>
     <head>
         <title>LegacyBank Admin</title>
+
         <style>
             body {{
                 font-family: Arial, sans-serif;
@@ -64,6 +71,13 @@ def page(content: str) -> str:
                 margin-top: 20px;
                 padding: 15px;
                 background: #eeeeee;
+            }}
+
+            .review {{
+                margin-top: 20px;
+                padding: 15px;
+                background: #eeeeee;
+                border: 1px solid #aaa;
             }}
         </style>
     </head>
@@ -115,6 +129,7 @@ def search_member(member_id: str = Form(...)):
 
     member = MEMBERS.get(member_id)
 
+    # Member does not exist
     if not member:
         return page(
             f"""
@@ -134,6 +149,78 @@ def search_member(member_id: str = Form(...)):
             """
         )
 
+    # Special case requiring human intervention
+    if member_id == "77777":
+        return page(
+            f"""
+            <h1>LegacyBank Admin</h1>
+
+            <div class="review">
+
+                <h2 id="manual-review">
+                    Human verification required
+                </h2>
+
+                <p>
+                    This member requires manual approval
+                    before account details can be shown.
+                </p>
+
+                <form method="post" action="/approve">
+
+                    <input
+                        type="hidden"
+                        name="member_id"
+                        value="{member_id}"
+                    />
+
+                    <button
+                        id="human-approve"
+                        type="submit"
+                    >
+                        Approve and Continue
+                    </button>
+
+                </form>
+
+            </div>
+            """
+        )
+
+    # Normal successful member result
+    return member_details_page(
+        member_id,
+        member
+    )
+
+
+@app.post("/approve", response_class=HTMLResponse)
+def approve_member(member_id: str = Form(...)):
+
+    member = MEMBERS.get(member_id)
+
+    if not member:
+        return page(
+            """
+            <h1>LegacyBank Admin</h1>
+
+            <p class="error" id="member-not-found">
+                Member not found
+            </p>
+
+            <a id="return-search" href="/">
+                Return to Search
+            </a>
+            """
+        )
+
+    return member_details_page(
+        member_id,
+        member
+    )
+
+
+def member_details_page(member_id, member):
     return page(
         f"""
         <h1>Member Details</h1>
