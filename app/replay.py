@@ -17,15 +17,48 @@ def load_capability(file_path):
     return Capability(**data)
 
 
+def redact_inputs(inputs):
+    redacted = {}
+
+    for key, value in inputs.items():
+        if key == "member_id":
+            redacted[key] = "[REDACTED]"
+        else:
+            redacted[key] = value
+
+    return redacted
+
+
 def save_evidence(result):
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
     file_path = f"evidence/replay_{timestamp}.json"
 
     with open(file_path, "w") as file:
         json.dump(result, file, indent=2)
 
     print("Evidence saved:", file_path)
+
+
+def save_failure_screenshot(page):
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    file_path = f"evidence/failure_{timestamp}.png"
+
+    page.screenshot(
+        path=file_path,
+        full_page=True
+    )
+
+    return file_path
+
+
+def save_failure_dom(page):
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    file_path = f"evidence/failure_{timestamp}.html"
+
+    with open(file_path, "w") as file:
+        file.write(page.content())
+
+    return file_path
 
 
 def run_with_retry(action_function, retries=1):
@@ -59,7 +92,6 @@ def replay_capability(member_id):
         try:
             page.goto("http://127.0.0.1:8000")
 
-            # Safety check for the starting URL
             url_allowed, message = check_url(page.url)
 
             if not url_allowed:
@@ -71,7 +103,6 @@ def replay_capability(member_id):
             ):
                 print("Running:", step.action, step.target)
 
-                # Safety check before every saved action
                 action_allowed, message = check_action(step.action)
 
                 if not action_allowed:
@@ -109,13 +140,11 @@ def replay_capability(member_id):
 
                         page.wait_for_load_state("networkidle")
 
-                        # Check URL again after navigation
                         url_allowed, message = check_url(page.url)
 
                         if not url_allowed:
                             raise RuntimeError(message)
 
-                        # Valid business outcome
                         if (
                             page.locator(
                                 "#member-not-found"
@@ -131,7 +160,7 @@ def replay_capability(member_id):
                             result = {
                                 "run_type": "replay",
                                 "capability": capability.name,
-                                "input": inputs,
+                                "input": redact_inputs(inputs),
                                 "status": "business_outcome",
                                 "success": False,
                                 "step": step_number,
@@ -153,7 +182,6 @@ def replay_capability(member_id):
                         )
 
                         value = page.inner_text(step.target)
-
                         outputs[step.output] = value.strip()
 
                     step_log["status"] = "success"
@@ -174,7 +202,7 @@ def replay_capability(member_id):
             result = {
                 "run_type": "replay",
                 "capability": capability.name,
-                "input": inputs,
+                "input": redact_inputs(inputs),
                 "status": "success",
                 "success": True,
                 "steps": step_logs,
@@ -185,14 +213,19 @@ def replay_capability(member_id):
             return result
 
         except PlaywrightTimeoutError as error:
+            screenshot = save_failure_screenshot(page)
+            dom = save_failure_dom(page)
+
             result = {
                 "run_type": "replay",
                 "capability": capability.name,
-                "input": inputs,
+                "input": redact_inputs(inputs),
                 "status": "hard_failure",
                 "success": False,
                 "message": "Expected page element was not found",
                 "error": str(error),
+                "screenshot": screenshot,
+                "dom": dom,
                 "steps": step_logs
             }
 
@@ -200,14 +233,19 @@ def replay_capability(member_id):
             return result
 
         except Exception as error:
+            screenshot = save_failure_screenshot(page)
+            dom = save_failure_dom(page)
+
             result = {
                 "run_type": "replay",
                 "capability": capability.name,
-                "input": inputs,
+                "input": redact_inputs(inputs),
                 "status": "hard_failure",
                 "success": False,
                 "message": "Replay failed unexpectedly",
                 "error": str(error),
+                "screenshot": screenshot,
+                "dom": dom,
                 "steps": step_logs
             }
 

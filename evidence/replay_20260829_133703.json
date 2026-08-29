@@ -1,0 +1,34 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "input": {
+    "member_id": "[REDACTED]"
+  },
+  "status": "hard_failure",
+  "success": false,
+  "message": "Expected page element was not found",
+  "error": "Page.wait_for_selector: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"#wrong-savings-balance\") to be visible\n",
+  "screenshot": "evidence/failure_20260829_133702.png",
+  "dom": "evidence/failure_20260829_133703.html",
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": "#member-id",
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "click",
+      "target": "#search-button",
+      "status": "success"
+    },
+    {
+      "step": 3,
+      "action": "extract",
+      "target": "#wrong-savings-balance",
+      "status": "failed",
+      "error": "Page.wait_for_selector: Timeout 3000ms exceeded.\nCall log:\n  - waiting for locator(\"#wrong-savings-balance\") to be visible\n"
+    }
+  ]
+}
