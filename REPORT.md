@@ -1,147 +1,250 @@
 # 1 Architecture
 
-I kept the architecture intentionally small so I could demonstrate the complete workflow end to end.
+I built the project around two main flows: discovery and replay.
 
-The project contains a local FastAPI application called LegacyBank Operations that represents a legacy banking application without an API. All members and balances in this application are synthetic test data.
+During discovery, the user gives the agent a goal. Gemini observes the current page and decides one browser action at a time. Before the action runs, it goes through the safety checks. Playwright then performs the action in the live browser.
 
-Playwright interacts with the application through its actual browser UI.
+The discovery flow is:
 
-During discovery, Gemini 3.6 Flash acts as the decision-making layer. The agent observes the current page, sends that observation together with the goal to Gemini, receives a structured action, validates the action through the safety layer, and executes it with Playwright.
+```text
+Goal
+→ Observe page
+→ Gemini decides an action
+→ Safety check
+→ Playwright performs the action
+→ Observe again
+→ Task succeeds
+→ Save capability
+```
 
-The discovery loop is:
+For the demo, I built a synthetic application called LegacyBank Operations. It represents an internal banking application that does not have an API.
 
-Goal → Observe → Gemini decides → Safety check → Playwright acts → Observe again
+The main capability in this project is finding a member's savings balance using a member ID.
 
-After successful discovery, the actions are converted into a typed, versioned capability artifact and stored as JSON.
+After a successful discovery run, the workflow is saved as a structured capability.
 
-Replay follows a separate execution path. It loads the saved capability, substitutes runtime parameters, validates actions, and executes the recorded steps directly with Playwright. Gemini is not called during replay.
+Replay is different from discovery. It does not use Gemini to decide what to do. It loads the saved capability and performs the recorded steps directly with Playwright.
 
-This separation allows discovery to use flexible LLM reasoning while repeated execution remains deterministic and easier to test and debug.
+```text
+Runtime input
+→ Capability
+→ Safety checks
+→ Playwright
+→ Success check
+→ Structured result
+```
 
-The main abstraction seam is between the capability and the executor. The current executor uses Playwright for a web application. A future implementation could support other UI technologies while keeping the capability representation and orchestration concepts separate.
+I kept the demo application separate from the automation code.
 
+`app/` contains the agent, replay, safety, recorder, models, and handoff logic.
+
+`demo_app/` contains the synthetic banking application, member data, scenarios, templates, and styles.
+
+This keeps the automation system separate from the application it is operating.
 
 # 2 Artifact schema
 
-A successful workflow is stored as a structured capability rather than treating the raw LLM transcript as the reusable artifact.
+A successful discovery run creates a reusable capability artifact.
 
-The current capability is `get_savings_balance`, version `1.1`.
+The current artifact is version `1.1`.
 
-The artifact contains typed inputs and outputs, ordered actions, parameterized runtime values, target specifications, and an explicit success condition.
+The artifact contains:
 
-For example, the member ID is stored as `{{member_id}}` rather than storing the specific member used during discovery. This allows the same capability to be replayed with different runtime member IDs.
+- capability name and version
+- typed inputs
+- typed outputs
+- ordered actions
+- target information
+- success condition
 
-Targets use a small structured specification:
+For example, the member ID is stored as:
 
-- `primary` - the selector used by the executor
-- `strategy` - how the selector should be interpreted
-- `fallback` - an optional alternate target
+```text
+{{member_id}}
+```
 
-The current prototype uses stable CSS IDs such as `#member-id`, `#search-button`, and `#savings-balance`.
+instead of storing the member ID used during discovery.
 
-The success condition is also stored in the artifact. For the current capability, `#savings-balance` must be visible before replay reports success.
+This allows the same capability to be replayed with another member.
 
-Keeping the capability versioned and separate from the raw discovery conversation makes the workflow easier to review, test, reuse, and evolve.
+Each action also contains a target specification. The current implementation mainly uses stable CSS IDs.
 
+For example:
+
+```json
+{
+  "primary": "#savings-balance",
+  "strategy": "css_id",
+  "fallback": null
+}
+```
+
+I included the `fallback` field as a place where another targeting strategy could be added later.
+
+The saved artifact is intentionally separate from the raw Gemini interaction. Replay only needs the structured capability.
 
 # 3 Determinism & error handling
 
-Replay does not ask Gemini what action should happen next. It loads the capability JSON, substitutes the runtime member ID, and executes the saved actions in order.
+Replay is deterministic because Gemini is not used to make decisions during replay.
 
-The runtime member ID can be supplied from the command line, allowing the same capability to exercise different application states.
+The system reads the saved capability and performs the actions in order.
 
-I intentionally distinguish between different outcomes instead of treating everything as either success or an exception.
+For a normal member such as `12345`, replay fills the member ID, clicks search, extracts the savings balance, and verifies the success condition.
 
-A normal member lookup returns `success` and the requested savings balance.
+I also added different scenarios to test how replay behaves when the normal path changes.
 
-Member `99999` demonstrates an expected business outcome. LegacyBank displays `Member not found`, and replay returns `business_outcome` rather than throwing an application error.
+A missing member is treated as a business outcome instead of a system failure.
 
-Member `88888` demonstrates a recoverable application-level failure. The first lookup returns a temporary service issue. Replay recognizes that known state, performs a bounded deterministic retry through the application's retry control, and continues execution. The replay log records the recoverable condition, recovery action, and recovery status.
+A temporary service error is treated as recoverable. Replay retries the application request and continues.
 
-Member `66666` demonstrates an account state where automation should not continue. Replay detects the restricted account and returns `escalation_required` because additional authorization is needed.
+A restricted account or frozen savings account returns:
 
-Playwright timeout operations also have bounded retry behavior.
+```text
+escalation_required
+```
 
-If an expected target still cannot be found or another unrecoverable browser error occurs, the run returns `hard_failure`. The structured result includes the failed step, expected target, observed problem, and error information.
+A member with no savings account returns:
 
-For hard failures, the system also saves a screenshot and DOM snapshot. Sensitive member and balance elements are masked before this evidence is persisted.
+```text
+business_outcome
+```
 
-This provides richer debugging information while keeping replay behavior bounded and predictable.
+A member with multiple savings accounts returns:
 
+```text
+clarification_required
+```
+
+The system does not automatically choose one of the savings accounts because that would be guessing.
+
+I also added non-blocking business warnings.
+
+For example, a member may have a credit card that is over its limit or has a past-due payment. Those conditions are recorded as warnings, but they do not stop a savings-balance lookup when the savings balance is still available.
+
+If Playwright cannot find an expected element, it performs a bounded retry.
+
+If the problem still cannot be recovered, replay returns a structured:
+
+```text
+hard_failure
+```
+
+The failure result includes information such as the current step, expected target, observed problem, and error.
+
+A failure screenshot and DOM snapshot can also be saved for debugging.
 
 # 4 Heterogeneity & multi-tenant
 
-The prototype implements one web application, but I kept the reusable capability separate from the application implementation.
+This prototype only implements one synthetic web application, but I tried to keep the automation logic separate from the LegacyBank application.
 
-The capability describes the ordered actions, parameterized values, target specifications, output shape, and success condition. Playwright is the current execution mechanism.
+In a larger system, different banks or vendors could have different applications, layouts, routes, and selectors.
 
-In a larger system, capabilities could include metadata for vendor, tenant, application version, and capability version.
+The capability model provides a place to handle those differences.
 
-Two financial institutions might perform the same logical operation but use different legacy applications. The logical capability could remain similar while target definitions or specialized versions differ by vendor, tenant, or application version.
+For example, capabilities could eventually be organized by:
 
-Application drift can be detected through failed targets and success conditions. If a UI changes, replay should produce a structured failure instead of silently reporting success. That failure could trigger human review, capability specialization, or a new discovery run.
+- vendor
+- tenant
+- application version
+- capability version
 
-The `TargetSpec` model also leaves a seam for fallback targeting. This prototype primarily uses stable CSS IDs, but a larger implementation could add accessibility selectors, semantic targeting, or controlled selector recovery.
+The target model also separates the selector from the action itself.
 
-I did not implement a full multi-tenant platform because I wanted the take-home to remain a focused working vertical slice.
+Today it mainly uses a CSS ID:
 
+```text
+primary
+strategy
+fallback
+```
+
+A production version could add other targeting strategies or fallback selectors when an application's UI changes.
+
+Capabilities could also be shared when applications are similar and specialized when a specific tenant or version behaves differently.
+
+I did not implement a full multi-tenant system because I wanted to keep the take-home focused on the end-to-end workflow.
 
 # 5 Escalation & handoff
 
-I implemented human handoff using the same live Playwright browser session.
+Member `77777` demonstrates the human handoff flow.
 
-Member `77777` intentionally triggers a manual verification state during discovery.
+After the agent searches for this member, LegacyBank displays a manual verification requirement.
 
-When the agent detects this condition, it pauses and creates a structured handoff request containing the goal, current step, and reason for escalation.
+Instead of failing or opening a new browser, the agent pauses and keeps the same Playwright session open.
 
-The browser is not closed or recreated. The human receives control of the existing browser session, clicks `Approve and Continue`, and then presses Enter in the terminal.
+The handoff request contains information about the current goal, step, and reason for the handoff.
 
-Control is returned to the agent. The agent checks the resulting application state, observes the updated page, and continues the workflow in the same session.
+The human can then interact with the same browser and click:
 
-A structured handoff record is stored under `evidence/`.
+```text
+Approve and Continue
+```
 
-The restricted account scenario demonstrates a second escalation concept during deterministic replay. Member `66666` produces `escalation_required` instead of allowing automation to continue through a state requiring additional authorization.
+After completing the manual action, the human returns to the terminal and presses Enter.
 
-The current human interaction is intentionally minimal. In production, the terminal prompt could be replaced with an operator interface that provides session ownership, auditing, screenshots, and explicit hand-back controls. The prototype focuses on demonstrating the underlying same-session control transfer.
+Control is returned to the agent.
 
+The agent observes the updated page and continues from the same browser session.
+
+A structured handoff record is also saved as evidence.
+
+For this prototype, the terminal is used as the simple operator interface. A production system could replace this with an operator dashboard while keeping the same control-transfer idea.
 
 # 6 Safety
 
-The prototype uses an explicit allowlist rather than unrestricted browser automation.
+The automation is intentionally limited to the local synthetic LegacyBank application.
 
-The agent is restricted to the local LegacyBank host and known application routes. Browser actions are also checked before execution.
+The allowed host is:
 
-Supported actions include `fill`, `click`, and `extract`.
+```text
+127.0.0.1:8000
+```
 
-Examples of risky actions such as `transfer_money`, `submit_payment`, and `delete` are explicitly blocked by the safety policy.
+Known application routes are allowlisted.
 
-Safety checks are applied before browser actions, and URL checks are also performed around navigation-sensitive execution and handoff paths.
+Browser actions are also checked before execution.
 
-Runtime member IDs are redacted from persisted replay evidence.
+The main supported actions are:
 
-Persisted replay output values are also redacted while the runtime result can still return the extracted value to the caller.
+```text
+fill
+click
+extract
+```
 
-For hard-failure evidence, known member ID, member name, and balance elements are masked before screenshots or DOM snapshots are stored.
+Risky actions such as money transfers, payment submission, and deletes are blocked.
 
-The LegacyBank application uses only synthetic test members and balances. No real customer credentials, accounts, or personally identifiable information are required.
+The project also avoids persisting sensitive runtime information where possible.
 
-In a production implementation, I would extend this layer with action risk classifications, confirmation policies for irreversible operations, stronger PII classification, authentication and authorization controls, secret management, and more detailed audit policies.
+Member IDs are redacted from saved replay evidence.
 
+Extracted output values are redacted before evidence is written to disk.
+
+Known member and balance elements are masked before failure screenshots and DOM snapshots are saved.
+
+The LegacyBank data itself is completely synthetic. The project does not use real customer data, real banking credentials, or a real banking website.
 
 # 7 Cuts
 
-I intentionally kept the scope small and focused on demonstrating a complete vertical slice rather than building a production automation platform.
+I intentionally kept the project focused on a small end-to-end implementation instead of trying to build a production platform.
 
-I did not implement desktop application automation, distributed workers, persistent multi-tenant storage, production authentication, a full operator dashboard, or automatic selector healing.
+Some things I did not implement are:
 
-The current human handoff interface uses the terminal. A production implementation would provide a dedicated operator interface with session ownership and auditing.
+- desktop application automation
+- a distributed worker system
+- a full multi-tenant platform
+- authentication and user management
+- a full operator dashboard
+- automatic selector healing
+- advanced fallback targeting
+- production secret management
+- large-scale capability storage
+- automatic capability migration between application versions
 
-Target robustness currently relies primarily on stable CSS IDs. The artifact schema provides a fallback field, but automated fallback resolution is not implemented.
+The human handoff uses the terminal as the operator control instead of a separate UI.
 
-The recorder is focused on the savings-balance capability rather than being a completely generic workflow compiler.
+The artifact includes a fallback target field, but automatic fallback selection is not implemented.
 
-The synthetic LegacyBank application includes additional scenarios such as temporary service failure, restricted accounts, missing members, negative balances, and credit-card balances. These scenarios exist to exercise execution behavior without expanding the project into unrelated banking functionality.
+The recorder is also focused on the savings-balance capability instead of being a completely generic workflow compiler.
 
-Given more time, I would improve selector recovery and capability specialization, then add tenant/vendor/application-version metadata and a richer operator handoff interface.
-
-The goal of this submission was to keep every core requirement thin but real: genuine LLM-driven discovery against a live UI, a typed and versioned reusable artifact, deterministic replay without LLM decisions, structured business and failure outcomes, recoverable execution, safety controls, evidence, and same-session human escalation.
+These were intentional cuts so I could spend more time on the main requirements: real LLM-driven discovery, a structured capability artifact, deterministic replay, error handling, safety, evidence, and same-session human handoff.

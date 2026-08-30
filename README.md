@@ -1,6 +1,3 @@
-Yes — copy everything below and replace the **entire contents of your `README.md`** with it. This is a complete README based on your current one, but simplified and updated for the new scenarios. 
-
-````markdown
 # Interface.ai Take-Home
 
 This project is a small prototype of an AI-powered browser automation system.
@@ -581,5 +578,3 @@ API availability or quota limits can sometimes affect a discovery run.
 
 Once a capability has already been created, deterministic replay does not depend on Gemini.
 ````
-
-That is the **full README**, so you can select everything inside the block and paste it directly into `README.md`.
