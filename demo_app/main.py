@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Form
 from fastapi.responses import HTMLResponse
 
+
 app = FastAPI()
 
 
@@ -9,18 +10,64 @@ MEMBERS = {
         "name": "John Smith",
         "checking": "$1,250.00",
         "savings": "$4,350.00",
+        "credit_card": "$0.00",
+        "status": "ACTIVE",
     },
+
     "67890": {
         "name": "Priya Patel",
         "checking": "$2,100.00",
         "savings": "$8,725.50",
+        "credit_card": "$1,240.00",
+        "status": "ACTIVE",
     },
+
     "77777": {
         "name": "Manual Review User",
         "checking": "$500.00",
         "savings": "$9,999.00",
+        "credit_card": "$0.00",
+        "status": "MANUAL REVIEW",
+    },
+
+    "11111": {
+        "name": "Negative Balance User",
+        "checking": "-$325.75",
+        "savings": "$2,400.00",
+        "credit_card": "$850.00",
+        "status": "ACTIVE",
+    },
+
+    "22222": {
+        "name": "Credit Card User",
+        "checking": "$3,450.00",
+        "savings": "$5,200.00",
+        "credit_card": "$3,750.00",
+        "status": "ACTIVE",
+    },
+
+    "66666": {
+        "name": "Restricted Account User",
+        "checking": "$850.00",
+        "savings": "$6,100.00",
+        "credit_card": "$0.00",
+        "status": "RESTRICTED",
+    },
+
+    "88888": {
+        "name": "Temporary Error User",
+        "checking": "$4,100.00",
+        "savings": "$7,800.00",
+        "credit_card": "$500.00",
+        "status": "ACTIVE",
     },
 }
+
+
+# Used only for the synthetic temporary-error scenario.
+# The first search for 88888 fails.
+# The second search succeeds.
+TEMPORARY_FAILURES = {}
 
 
 def page(content: str) -> str:
@@ -67,6 +114,14 @@ def page(content: str) -> str:
                 font-weight: bold;
             }}
 
+            .warning {{
+                font-weight: bold;
+            }}
+
+            .negative {{
+                font-weight: bold;
+            }}
+
             .result {{
                 margin-top: 20px;
                 padding: 15px;
@@ -78,6 +133,12 @@ def page(content: str) -> str:
                 padding: 15px;
                 background: #eeeeee;
                 border: 1px solid #aaa;
+            }}
+
+            .restricted {{
+                margin-top: 20px;
+                padding: 15px;
+                border: 2px solid #b00020;
             }}
         </style>
     </head>
@@ -129,7 +190,13 @@ def search_member(member_id: str = Form(...)):
 
     member = MEMBERS.get(member_id)
 
-    # Member does not exist
+    # ---------------------------------------------------------
+    # Scenario 1:
+    # Member does not exist.
+    #
+    # This is a BUSINESS OUTCOME rather than a system failure.
+    # ---------------------------------------------------------
+
     if not member:
         return page(
             f"""
@@ -149,7 +216,14 @@ def search_member(member_id: str = Form(...)):
             """
         )
 
-    # Special case requiring human intervention
+    # ---------------------------------------------------------
+    # Scenario 2:
+    # Human verification is required.
+    #
+    # Automation must pause and allow a human to operate
+    # the same live browser session.
+    # ---------------------------------------------------------
+
     if member_id == "77777":
         return page(
             f"""
@@ -187,7 +261,113 @@ def search_member(member_id: str = Form(...)):
             """
         )
 
-    # Normal successful member result
+    # ---------------------------------------------------------
+    # Scenario 3:
+    # Restricted account.
+    #
+    # The automation should not blindly continue into
+    # sensitive account information.
+    # ---------------------------------------------------------
+
+    if member_id == "66666":
+        return page(
+            f"""
+            <h1>LegacyBank Admin</h1>
+
+            <div class="restricted">
+
+                <h2 class="error" id="account-restricted">
+                    Account Restricted
+                </h2>
+
+                <p>
+                    This member account requires additional
+                    authorization before account details
+                    can be accessed.
+                </p>
+
+                <p>
+                    Status:
+                    <strong id="account-status">
+                        RESTRICTED
+                    </strong>
+                </p>
+
+            </div>
+
+            <br>
+
+            <a id="return-search" href="/">
+                Return to Search
+            </a>
+            """
+        )
+
+    # ---------------------------------------------------------
+    # Scenario 4:
+    # Temporary backend/service problem.
+    #
+    # First request fails.
+    # A retry succeeds.
+    # ---------------------------------------------------------
+
+    if member_id == "88888":
+
+        attempt_count = TEMPORARY_FAILURES.get(
+            member_id,
+            0
+        )
+
+        if attempt_count == 0:
+
+            TEMPORARY_FAILURES[member_id] = 1
+
+            return page(
+                f"""
+                <h1>LegacyBank Admin</h1>
+
+                <p class="error" id="temporary-error">
+                    Account service temporarily unavailable
+                </p>
+
+                <p>
+                    Please retry the request.
+                </p>
+
+                <form method="post" action="/search">
+
+                    <input
+                        type="hidden"
+                        name="member_id"
+                        value="{member_id}"
+                    />
+
+                    <button
+                        id="retry-search"
+                        type="submit"
+                    >
+                        Retry
+                    </button>
+
+                </form>
+                """
+            )
+
+        # Reset after successful retry so the scenario
+        # can be demonstrated again later.
+        TEMPORARY_FAILURES[member_id] = 0
+
+    # ---------------------------------------------------------
+    # Normal member result.
+    #
+    # This also handles:
+    # 12345 normal account
+    # 67890 alternate account
+    # 11111 negative checking balance
+    # 22222 credit-card balance
+    # 88888 after successful retry
+    # ---------------------------------------------------------
+
     return member_details_page(
         member_id,
         member
@@ -221,6 +401,12 @@ def approve_member(member_id: str = Form(...)):
 
 
 def member_details_page(member_id, member):
+
+    checking_class = ""
+
+    if member["checking"].startswith("-"):
+        checking_class = "negative"
+
     return page(
         f"""
         <h1>Member Details</h1>
@@ -242,8 +428,18 @@ def member_details_page(member_id, member):
             </p>
 
             <p>
+                Status:
+                <span id="account-status">
+                    {member["status"]}
+                </span>
+            </p>
+
+            <p>
                 Checking:
-                <span id="checking-balance">
+                <span
+                    id="checking-balance"
+                    class="{checking_class}"
+                >
                     {member["checking"]}
                 </span>
             </p>
@@ -252,6 +448,13 @@ def member_details_page(member_id, member):
                 Savings:
                 <span id="savings-balance">
                     {member["savings"]}
+                </span>
+            </p>
+
+            <p>
+                Credit Card Balance:
+                <span id="credit-card-balance">
+                    {member["credit_card"]}
                 </span>
             </p>
 

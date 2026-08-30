@@ -1,0 +1,30 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "version": "1.1",
+  "input": {
+    "member_id": "[REDACTED]"
+  },
+  "status": "escalation_required",
+  "success": false,
+  "step": 2,
+  "expected": "#savings-balance",
+  "observed": "Account Restricted",
+  "message": "Restricted account requires additional authorization",
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": "#member-id",
+      "target_strategy": "css_id",
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "click",
+      "target": "#search-button",
+      "target_strategy": "css_id",
+      "status": "escalation_required"
+    }
+  ]
+}

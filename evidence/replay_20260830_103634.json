@@ -1,0 +1,40 @@
+{
+  "run_type": "replay",
+  "capability": "get_savings_balance",
+  "version": "1.1",
+  "input": {
+    "member_id": "[REDACTED]"
+  },
+  "status": "success",
+  "success": true,
+  "success_condition": {
+    "target": "#savings-balance",
+    "condition": "visible"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "action": "fill",
+      "target": "#member-id",
+      "target_strategy": "css_id",
+      "status": "success"
+    },
+    {
+      "step": 2,
+      "action": "click",
+      "target": "#search-button",
+      "target_strategy": "css_id",
+      "status": "success"
+    },
+    {
+      "step": 3,
+      "action": "extract",
+      "target": "#savings-balance",
+      "target_strategy": "css_id",
+      "status": "success"
+    }
+  ],
+  "outputs": {
+    "savings_balance": "[REDACTED]"
+  }
+}
