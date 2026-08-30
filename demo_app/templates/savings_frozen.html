@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <div class="member-heading">
+
+            <h1>
+                Savings Account Restricted
+            </h1>
+
+            <span class="status status-review">
+                AUTHORIZATION REQUIRED
+            </span>
+
+        </div>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-review">
+
+            <h2 id="savings-frozen">
+                Savings account access is frozen
+            </h2>
+
+            <p>
+                Additional authorization is required
+                before the savings balance can be viewed.
+            </p>
+
+        </div>
+
+        <div class="member-info">
+
+            <div>
+                Member ID
+                <strong id="member-id-result">
+                    {{ member_id }}
+                </strong>
+            </div>
+
+            <div>
+                Member Name
+                <strong id="member-name">
+                    {{ member.name }}
+                </strong>
+            </div>
+
+        </div>
+
+        <div class="account-row">
+            Checking
+            <strong id="checking-balance">
+                {{ member.checking }}
+            </strong>
+        </div>
+
+        <div class="account-row">
+            Savings
+            <strong>
+                Access Restricted
+            </strong>
+        </div>
+
+        <div class="account-row">
+            Credit Card
+            <strong id="credit-card-balance">
+                {{ member.credit_card }}
+            </strong>
+        </div>
+
+        <a
+            href="/"
+            class="back-link"
+            id="return-search"
+        >
+            Return to Member Search
+        </a>
+
+    </div>
+</div>
+{% endblock %}

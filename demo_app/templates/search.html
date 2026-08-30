@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h1>Member Search</h1>
+
+        <p>
+            Search for a member to review
+            account information.
+        </p>
+    </div>
+
+    <div class="card-body">
+
+        {% if error_message %}
+        <div class="notice notice-error">
+            <h2 id="member-id-required">
+                Member ID required
+            </h2>
+
+            <p>
+                {{ error_message }}
+            </p>
+        </div>
+        {% endif %}
+
+        <form method="post" action="/search">
+
+            <label for="member-id">
+                Member ID
+            </label>
+
+            <input
+                id="member-id"
+                name="member_id"
+                type="text"
+                placeholder="Enter Member ID"
+                autocomplete="off"
+                required
+                oninvalid="this.setCustomValidity(
+                    'Please enter a member ID.'
+                )"
+                oninput="this.setCustomValidity('')"
+            >
+
+            <button
+                id="search-button"
+                class="primary-button"
+                type="submit"
+            >
+                Search Member
+            </button>
+
+        </form>
+    </div>
+</div>
+{% endblock %}

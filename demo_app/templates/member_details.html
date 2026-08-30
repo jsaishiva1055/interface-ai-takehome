@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <div class="member-heading">
+
+            <h1>
+                Member Details
+            </h1>
+
+            <span
+                id="account-status"
+                class="status {{ status_class }}"
+            >
+                {{ member.status }}
+            </span>
+
+        </div>
+    </div>
+
+    <div class="card-body">
+
+        <div class="member-info">
+
+            <div>
+                <div class="info-label">
+                    Member ID
+                </div>
+
+                <div
+                    id="member-id-result"
+                    class="info-value"
+                >
+                    {{ member_id }}
+                </div>
+            </div>
+
+            <div>
+                <div class="info-label">
+                    Member Name
+                </div>
+
+                <div
+                    id="member-name"
+                    class="info-value"
+                >
+                    {{ member.name }}
+                </div>
+            </div>
+
+        </div>
+
+        <div class="balances-title">
+            Account Balances
+        </div>
+
+        <div class="balance-row">
+
+            <span class="balance-name">
+                Checking
+            </span>
+
+            <div>
+
+                <span
+                    id="checking-balance"
+                    class="balance-value {{ checking_class }}"
+                >
+                    {{ member.checking }}
+                </span>
+
+                {% if is_overdrawn %}
+                <span class="negative-note">
+                    Overdrawn
+                </span>
+                {% endif %}
+
+            </div>
+        </div>
+
+        <div class="balance-row">
+
+            <span class="balance-name">
+                Savings
+            </span>
+
+            <span
+                id="savings-balance"
+                class="balance-value"
+            >
+                {{ member.savings }}
+            </span>
+
+        </div>
+
+        <div class="balance-row">
+
+            <span class="balance-name">
+                Credit Card Balance
+            </span>
+
+            <span
+                id="credit-card-balance"
+                class="balance-value"
+            >
+                {{ member.credit_card }}
+            </span>
+
+        </div>
+
+        <a
+            id="return-search"
+            class="back-link"
+            href="/"
+        >
+            &larr; Return to Search
+        </a>
+
+    </div>
+</div>
+{% endblock %}

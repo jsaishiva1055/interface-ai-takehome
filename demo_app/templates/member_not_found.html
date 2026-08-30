@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <h1>
+            Member Search Result
+        </h1>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-error">
+
+            <h2 id="member-not-found">
+                Member not found
+            </h2>
+
+            <p>
+                No member record was found
+                for the supplied Member ID.
+            </p>
+
+        </div>
+
+        <a
+            id="return-search"
+            class="back-link"
+            href="/"
+        >
+            &larr; Return to Search
+        </a>
+
+    </div>
+</div>
+{% endblock %}

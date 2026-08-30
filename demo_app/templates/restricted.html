@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <div class="member-heading">
+
+            <h1>
+                Account Access
+            </h1>
+
+            <span
+                id="account-status"
+                class="status status-restricted"
+            >
+                RESTRICTED
+            </span>
+
+        </div>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-error">
+
+            <h2 id="account-restricted">
+                Account Restricted
+            </h2>
+
+            <p>
+                Additional authorization is required
+                before account details can be accessed.
+            </p>
+
+            <p>
+                Automated processing has been stopped
+                for this request.
+            </p>
+
+        </div>
+
+        <a
+            id="return-search"
+            class="back-link"
+            href="/"
+        >
+            &larr; Return to Search
+        </a>
+
+    </div>
+</div>
+{% endblock %}

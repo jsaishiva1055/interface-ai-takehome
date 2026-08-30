@@ -2,6 +2,7 @@ fastapi
 uvicorn
 playwright
 pydantic
+jinja2
 python-dotenv
 google-genai
 python-multipart

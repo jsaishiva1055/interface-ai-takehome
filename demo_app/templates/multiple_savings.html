@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <div class="member-heading">
+
+            <h1>
+                Multiple Savings Accounts
+            </h1>
+
+            <span class="status status-review">
+                SELECTION REQUIRED
+            </span>
+
+        </div>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-review">
+
+            <h2 id="multiple-savings-accounts">
+                Multiple savings accounts found
+            </h2>
+
+            <p>
+                Select the appropriate savings account
+                before returning a balance.
+            </p>
+
+        </div>
+
+        <div class="member-info">
+
+            <div>
+                Member ID
+                <strong id="member-id-result">
+                    {{ member_id }}
+                </strong>
+            </div>
+
+            <div>
+                Member Name
+                <strong id="member-name">
+                    {{ member.name }}
+                </strong>
+            </div>
+
+        </div>
+
+        <div class="account-row">
+            Checking
+            <strong id="checking-balance">
+                {{ member.checking }}
+            </strong>
+        </div>
+
+        <div class="account-row">
+            Regular Savings {{ member.savings_accounts[0].account }}
+            <strong id="savings-balance-primary">
+                {{ member.savings_accounts[0].balance }}
+            </strong>
+        </div>
+
+        <div class="account-row">
+            High-Yield Savings {{ member.savings_accounts[1].account }}
+            <strong id="savings-balance-secondary">
+                {{ member.savings_accounts[1].balance }}
+            </strong>
+        </div>
+
+        <div class="account-row">
+            Credit Card
+            <strong id="credit-card-balance">
+                {{ member.credit_card }}
+            </strong>
+        </div>
+
+        <a
+            href="/"
+            class="back-link"
+            id="return-search"
+        >
+            Return to Member Search
+        </a>
+
+    </div>
+</div>
+{% endblock %}

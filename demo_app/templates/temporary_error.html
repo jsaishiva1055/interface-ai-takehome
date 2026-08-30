@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <h1>
+            Account Service
+        </h1>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-temporary">
+
+            <h2 id="temporary-error">
+                Temporary Service Issue
+            </h2>
+
+            <p>
+                Account information is temporarily unavailable.
+            </p>
+
+            <p>
+                This is a recoverable condition
+                and the request may be retried.
+            </p>
+
+        </div>
+
+        <form method="post" action="/search">
+
+            <input
+                type="hidden"
+                name="member_id"
+                value="{{ member_id }}"
+            >
+
+            <button
+                id="retry-search"
+                class="secondary-button"
+                type="submit"
+            >
+                Retry Request
+            </button>
+
+        </form>
+
+    </div>
+</div>
+{% endblock %}

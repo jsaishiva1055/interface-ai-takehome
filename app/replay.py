@@ -91,7 +91,11 @@ def mask_sensitive_elements(page):
                     '#member-name',
                     '#checking-balance',
                     '#savings-balance',
-                    '#credit-card-balance'
+                    '#savings-balance-primary',
+                    '#savings-balance-secondary',
+                    '#credit-card-balance',
+                    '#credit-limit',
+                    '#minimum-payment'
                 ];
 
                 for (const selector of selectors) {
@@ -203,7 +207,7 @@ def handle_known_runtime_state(
     step_logs
 ):
     """
-    Detect business and runtime states after search.
+    Detect known business and runtime states after search.
 
     Returns a result when replay should stop.
 
@@ -211,8 +215,9 @@ def handle_known_runtime_state(
     """
 
     # -----------------------------------------------------
-    # EXPECTED BUSINESS OUTCOME
-    # Member does not exist.
+    # MEMBER NOT FOUND
+    #
+    # Expected business outcome.
     # -----------------------------------------------------
 
     if (
@@ -261,7 +266,6 @@ def handle_known_runtime_state(
     # -----------------------------------------------------
     # RESTRICTED ACCOUNT
     #
-    # Do not blindly continue.
     # A human or higher-privilege workflow is required.
     # -----------------------------------------------------
 
@@ -309,8 +313,195 @@ def handle_known_runtime_state(
 
         return result
 
+    # -----------------------------------------------------
+    # SAVINGS FROZEN
+    #
+    # Savings balance cannot be accessed without
+    # additional authorization.
+    # -----------------------------------------------------
+
+    if (
+        page.locator(
+            "#savings-frozen"
+        ).count()
+        > 0
+    ):
+        step_log["status"] = (
+            "escalation_required"
+        )
+
+        step_logs.append(
+            step_log
+        )
+
+        result = {
+            "run_type": "replay",
+            "capability": capability.name,
+            "version": capability.version,
+            "input": redact_inputs(inputs),
+            "status": "escalation_required",
+            "success": False,
+            "step": step_number,
+            "expected": (
+                capability
+                .success_condition
+                .target
+                .primary
+            ),
+            "observed": (
+                "Savings account access is frozen"
+            ),
+            "message": (
+                "Savings balance requires "
+                "additional authorization"
+            ),
+            "steps": step_logs
+        }
+
+        save_evidence(result)
+
+        return result
+
+    # -----------------------------------------------------
+    # NO SAVINGS ACCOUNT
+    #
+    # Expected business outcome.
+    # -----------------------------------------------------
+
+    if (
+        page.locator(
+            "#no-savings-account"
+        ).count()
+        > 0
+    ):
+        step_log["status"] = (
+            "business_outcome"
+        )
+
+        step_logs.append(
+            step_log
+        )
+
+        result = {
+            "run_type": "replay",
+            "capability": capability.name,
+            "version": capability.version,
+            "input": redact_inputs(inputs),
+            "status": "business_outcome",
+            "success": False,
+            "step": step_number,
+            "expected": (
+                capability
+                .success_condition
+                .target
+                .primary
+            ),
+            "observed": (
+                "No savings account found"
+            ),
+            "message": (
+                "Member does not have "
+                "a savings account"
+            ),
+            "steps": step_logs
+        }
+
+        save_evidence(result)
+
+        return result
+
+    # -----------------------------------------------------
+    # MULTIPLE SAVINGS ACCOUNTS
+    #
+    # Do not guess which savings account was intended.
+    # -----------------------------------------------------
+
+    if (
+        page.locator(
+            "#multiple-savings-accounts"
+        ).count()
+        > 0
+    ):
+        step_log["status"] = (
+            "clarification_required"
+        )
+
+        step_logs.append(
+            step_log
+        )
+
+        result = {
+            "run_type": "replay",
+            "capability": capability.name,
+            "version": capability.version,
+            "input": redact_inputs(inputs),
+            "status": "clarification_required",
+            "success": False,
+            "step": step_number,
+            "expected": (
+                capability
+                .success_condition
+                .target
+                .primary
+            ),
+            "observed": (
+                "Multiple savings accounts found"
+            ),
+            "message": (
+                "A specific savings account "
+                "must be selected"
+            ),
+            "steps": step_logs
+        }
+
+        save_evidence(result)
+
+        return result
+
     # No terminal runtime state.
     return None
+
+
+def collect_business_warnings(
+    page,
+    step_log
+):
+    """
+    Detect non-blocking business conditions.
+
+    These conditions are important, but they should not stop
+    a savings-balance lookup when the savings balance is still
+    available.
+    """
+
+    warnings = []
+
+    if (
+        page.locator(
+            "#credit-card-over-limit"
+        ).count()
+        > 0
+    ):
+        warnings.append(
+            "credit_card_over_limit"
+        )
+
+    if (
+        page.locator(
+            "#credit-card-past-due"
+        ).count()
+        > 0
+    ):
+        warnings.append(
+            "credit_card_payment_past_due"
+        )
+
+    if warnings:
+        step_log[
+            "business_warnings"
+        ] = warnings
+
+    return warnings
 
 
 def handle_temporary_error(
@@ -379,6 +570,7 @@ def replay_capability(member_id):
 
     outputs = {}
     step_logs = []
+    business_warnings = []
 
     current_step = None
     current_target = None
@@ -528,7 +720,7 @@ def replay_capability(member_id):
                             ] = "success"
 
                         # --------------------------
-                        # Known runtime outcomes
+                        # Known terminal outcomes
                         # --------------------------
 
                         runtime_result = (
@@ -544,6 +736,26 @@ def replay_capability(member_id):
 
                         if runtime_result:
                             return runtime_result
+
+                        # --------------------------
+                        # Non-blocking warnings
+                        # --------------------------
+
+                        warnings = (
+                            collect_business_warnings(
+                                page,
+                                step_log
+                            )
+                        )
+
+                        for warning in warnings:
+                            if (
+                                warning
+                                not in business_warnings
+                            ):
+                                business_warnings.append(
+                                    warning
+                                )
 
                     # ----------------------------------
                     # EXTRACT
@@ -638,6 +850,11 @@ def replay_capability(member_id):
                 "steps": step_logs,
                 "outputs": outputs
             }
+
+            if business_warnings:
+                result[
+                    "business_warnings"
+                ] = business_warnings
 
             save_evidence(
                 result
@@ -755,12 +972,17 @@ def replay_capability(member_id):
 
 if __name__ == "__main__":
 
-    # Allows:
+    # Examples:
     #
     # python -m app.replay 12345
     # python -m app.replay 66666
     # python -m app.replay 88888
     # python -m app.replay 99999
+    # python -m app.replay 33333
+    # python -m app.replay 44444
+    # python -m app.replay 55555
+    # python -m app.replay 55556
+    # python -m app.replay 55557
 
     member_id = "67890"
 

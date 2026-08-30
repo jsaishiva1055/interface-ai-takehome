@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="card">
+
+    <div class="card-header">
+        <div class="member-heading">
+
+            <h1>
+                Verification Required
+            </h1>
+
+            <span class="status status-review">
+                MANUAL REVIEW
+            </span>
+
+        </div>
+    </div>
+
+    <div class="card-body">
+
+        <div class="notice notice-review">
+
+            <h2 id="manual-review">
+                Human verification required
+            </h2>
+
+            <p>
+                This member requires manual approval
+                before account details can be displayed.
+            </p>
+
+            <p>
+                Automation should pause and transfer
+                control to an authorized operator.
+            </p>
+
+        </div>
+
+        <form method="post" action="/approve">
+
+            <input
+                type="hidden"
+                name="member_id"
+                value="{{ member_id }}"
+            >
+
+            <button
+                id="human-approve"
+                class="primary-button"
+                type="submit"
+            >
+                Approve and Continue
+            </button>
+
+        </form>
+
+    </div>
+</div>
+{% endblock %}
