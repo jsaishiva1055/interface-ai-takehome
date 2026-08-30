@@ -64,9 +64,6 @@ MEMBERS = {
 }
 
 
-# Used only for the synthetic temporary-error scenario.
-# The first search for 88888 fails.
-# The second search succeeds.
 TEMPORARY_FAILURES = {}
 
 
@@ -75,298 +72,798 @@ def page(content: str) -> str:
     <!DOCTYPE html>
     <html>
     <head>
-        <title>LegacyBank Admin</title>
+        <title>LegacyBank Operations</title>
 
         <style>
+            * {{
+                box-sizing: border-box;
+            }}
+
             body {{
-                font-family: Arial, sans-serif;
-                background: #f3f3f3;
+                font-family:
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    "Segoe UI",
+                    Arial,
+                    sans-serif;
+
+                background: #f4f6f8;
                 margin: 0;
-                padding: 40px;
+                color: #1f2937;
             }}
 
-            .container {{
-                width: 500px;
+            .topbar {{
+                background: #153b5b;
+                color: white;
+                padding: 18px 32px;
+                border-bottom: 4px solid #2f7ca8;
+            }}
+
+            .topbar-inner {{
+                max-width: 900px;
                 margin: auto;
+            }}
+
+            .brand {{
+                font-size: 21px;
+                font-weight: 700;
+                letter-spacing: 0.2px;
+            }}
+
+            .subtitle {{
+                font-size: 13px;
+                color: #d7e4ed;
+                margin-top: 3px;
+            }}
+
+            .main {{
+                max-width: 760px;
+                margin: 45px auto;
+                padding: 0 20px;
+            }}
+
+            .card {{
                 background: white;
-                padding: 30px;
-                border: 1px solid #aaa;
+                border: 1px solid #d9e0e6;
+                border-radius: 8px;
+                overflow: hidden;
+
+                box-shadow:
+                    0 2px 8px rgba(0, 0, 0, 0.06);
             }}
 
-            h1 {{
-                margin-top: 0;
+            .card-header {{
+                padding: 22px 26px;
+                border-bottom: 1px solid #e5e9ed;
             }}
 
-            input {{
-                width: 95%;
-                padding: 10px;
-                margin-top: 8px;
-                margin-bottom: 15px;
+            .card-header h1 {{
+                margin: 0;
+                font-size: 21px;
+                color: #17324d;
             }}
 
-            button {{
-                padding: 10px 20px;
+            .card-header p {{
+                margin: 7px 0 0;
+                font-size: 14px;
+                color: #667788;
+            }}
+
+            .card-body {{
+                padding: 26px;
+            }}
+
+            label {{
+                display: block;
+                font-size: 13px;
+                font-weight: 600;
+                margin-bottom: 7px;
+                color: #334155;
+            }}
+
+            input[type="text"] {{
+                width: 100%;
+                height: 44px;
+                padding: 10px 12px;
+
+                border: 1px solid #b9c4ce;
+                border-radius: 5px;
+
+                font-size: 15px;
+                outline: none;
+            }}
+
+            input[type="text"]:focus {{
+                border-color: #2f7ca8;
+
+                box-shadow:
+                    0 0 0 2px rgba(47, 124, 168, 0.12);
+            }}
+
+            .primary-button {{
+                margin-top: 18px;
+
+                background: #176b91;
+                color: white;
+
+                border: none;
+                border-radius: 5px;
+
+                padding: 11px 20px;
+
+                font-size: 14px;
+                font-weight: 600;
+
                 cursor: pointer;
             }}
 
-            .error {{
-                color: #b00020;
-                font-weight: bold;
+            .primary-button:hover {{
+                background: #125a7b;
             }}
 
-            .warning {{
-                font-weight: bold;
+            .secondary-button {{
+                background: white;
+                color: #176b91;
+
+                border: 1px solid #176b91;
+                border-radius: 5px;
+
+                padding: 10px 18px;
+
+                font-size: 14px;
+                font-weight: 600;
+
+                cursor: pointer;
+            }}
+
+            .secondary-button:hover {{
+                background: #f2f8fb;
+            }}
+
+            .member-heading {{
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 20px;
+            }}
+
+            .member-heading h1 {{
+                margin: 0;
+            }}
+
+            .status {{
+                display: inline-block;
+
+                padding: 5px 10px;
+
+                border-radius: 20px;
+
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+            }}
+
+            .status-active {{
+                background: #e8f5ed;
+                color: #17633a;
+            }}
+
+            .status-review {{
+                background: #fff3d6;
+                color: #7a5200;
+            }}
+
+            .status-restricted {{
+                background: #fde8e8;
+                color: #9b1c1c;
+            }}
+
+            .member-info {{
+                display: grid;
+
+                grid-template-columns:
+                    1fr 1fr;
+
+                gap: 18px;
+
+                margin-bottom: 28px;
+            }}
+
+            .info-label {{
+                font-size: 12px;
+                color: #718096;
+                margin-bottom: 4px;
+            }}
+
+            .info-value {{
+                font-size: 15px;
+                font-weight: 600;
+                color: #263746;
+            }}
+
+            .balances-title {{
+                font-size: 13px;
+                font-weight: 700;
+
+                color: #536475;
+
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+
+                margin-bottom: 10px;
+            }}
+
+            .balance-row {{
+                display: flex;
+
+                justify-content:
+                    space-between;
+
+                align-items: center;
+
+                padding: 15px 0;
+
+                border-bottom:
+                    1px solid #edf0f2;
+            }}
+
+            .balance-row:last-child {{
+                border-bottom: none;
+            }}
+
+            .balance-name {{
+                font-size: 14px;
+                color: #536475;
+            }}
+
+            .balance-value {{
+                font-size: 16px;
+                font-weight: 700;
+                color: #1e3548;
             }}
 
             .negative {{
-                font-weight: bold;
+                color: #b42318;
             }}
 
-            .result {{
-                margin-top: 20px;
-                padding: 15px;
-                background: #eeeeee;
+            .negative-note {{
+                display: block;
+
+                text-align: right;
+
+                margin-top: 3px;
+
+                color: #b42318;
+
+                font-size: 11px;
+                font-weight: 600;
             }}
 
-            .review {{
-                margin-top: 20px;
-                padding: 15px;
-                background: #eeeeee;
-                border: 1px solid #aaa;
+            .notice {{
+                border-radius: 6px;
+
+                padding: 18px;
+
+                margin-bottom: 18px;
             }}
 
-            .restricted {{
-                margin-top: 20px;
-                padding: 15px;
-                border: 2px solid #b00020;
+            .notice h2 {{
+                margin: 0 0 8px;
+                font-size: 17px;
+            }}
+
+            .notice p {{
+                margin: 6px 0;
+
+                font-size: 14px;
+
+                line-height: 1.5;
+            }}
+
+            .notice-review {{
+                background: #fff8e6;
+
+                border:
+                    1px solid #ecd89a;
+
+                color: #624a10;
+            }}
+
+            .notice-error {{
+                background: #fff1f1;
+
+                border:
+                    1px solid #efb4b4;
+
+                color: #7c2020;
+            }}
+
+            .notice-temporary {{
+                background: #eef6fb;
+
+                border:
+                    1px solid #bad8e8;
+
+                color: #214f68;
+            }}
+
+            .back-link {{
+                display: inline-flex;
+
+                align-items: center;
+
+                gap: 8px;
+
+                margin-top: 24px;
+
+                padding: 10px 16px;
+
+                background: #f8fafc;
+
+                color: #176b91;
+
+                border:
+                    1px solid #b8c7d2;
+
+                border-radius: 6px;
+
+                text-decoration: none;
+
+                font-size: 14px;
+
+                font-weight: 600;
+
+                transition: 0.2s ease;
+            }}
+
+            .back-link:hover {{
+                background: #eaf4f9;
+
+                border-color: #176b91;
+            }}
+
+            .footer {{
+                max-width: 760px;
+
+                margin:
+                    0 auto 30px;
+
+                padding: 0 20px;
+
+                text-align: center;
+
+                color: #8996a3;
+
+                font-size: 11px;
+            }}
+
+            @media (max-width: 600px) {{
+
+                .main {{
+                    margin-top: 25px;
+                }}
+
+                .member-info {{
+                    grid-template-columns:
+                        1fr;
+                }}
+
+                .topbar {{
+                    padding: 16px 20px;
+                }}
             }}
         </style>
     </head>
 
     <body>
-        <div class="container">
-            {content}
+
+        <div class="topbar">
+
+            <div class="topbar-inner">
+
+                <div class="brand">
+                    LegacyBank Operations
+                </div>
+
+                <div class="subtitle">
+                    Internal Member Account Console
+                </div>
+
+            </div>
+
         </div>
+
+        <main class="main">
+            {content}
+        </main>
+
+        <div class="footer">
+            Internal system
+            &bull;
+            Authorized personnel only
+        </div>
+
     </body>
     </html>
     """
 
 
-@app.get("/", response_class=HTMLResponse)
+@app.get(
+    "/",
+    response_class=HTMLResponse
+)
 def home():
+
     return page(
         """
-        <h1>LegacyBank Admin</h1>
+        <div class="card">
 
-        <h2>Member Search</h2>
+            <div class="card-header">
 
-        <form method="post" action="/search">
-
-            <label for="member-id">
-                Member ID
-            </label>
-
-            <input
-                id="member-id"
-                name="member_id"
-                type="text"
-                placeholder="Enter Member ID"
-            />
-
-            <button
-                id="search-button"
-                type="submit"
-            >
-                Search Member
-            </button>
-
-        </form>
-        """
-    )
-
-
-@app.post("/search", response_class=HTMLResponse)
-def search_member(member_id: str = Form(...)):
-
-    member = MEMBERS.get(member_id)
-
-    # ---------------------------------------------------------
-    # Scenario 1:
-    # Member does not exist.
-    #
-    # This is a BUSINESS OUTCOME rather than a system failure.
-    # ---------------------------------------------------------
-
-    if not member:
-        return page(
-            f"""
-            <h1>LegacyBank Admin</h1>
-
-            <p class="error" id="member-not-found">
-                Member not found
-            </p>
-
-            <p>
-                Member ID: {member_id}
-            </p>
-
-            <a id="return-search" href="/">
-                Return to Search
-            </a>
-            """
-        )
-
-    # ---------------------------------------------------------
-    # Scenario 2:
-    # Human verification is required.
-    #
-    # Automation must pause and allow a human to operate
-    # the same live browser session.
-    # ---------------------------------------------------------
-
-    if member_id == "77777":
-        return page(
-            f"""
-            <h1>LegacyBank Admin</h1>
-
-            <div class="review">
-
-                <h2 id="manual-review">
-                    Human verification required
-                </h2>
+                <h1>
+                    Member Search
+                </h1>
 
                 <p>
-                    This member requires manual approval
-                    before account details can be shown.
+                    Search for a member to review
+                    account information.
                 </p>
 
-                <form method="post" action="/approve">
+            </div>
+
+            <div class="card-body">
+
+                <form
+                    method="post"
+                    action="/search"
+                >
+
+                    <label for="member-id">
+                        Member ID
+                    </label>
 
                     <input
-                        type="hidden"
+                        id="member-id"
                         name="member_id"
-                        value="{member_id}"
+                        type="text"
+                        placeholder="Enter Member ID"
+                        autocomplete="off"
                     />
 
                     <button
-                        id="human-approve"
+                        id="search-button"
+                        class="primary-button"
                         type="submit"
                     >
-                        Approve and Continue
+                        Search Member
                     </button>
 
                 </form>
 
             </div>
-            """
-        )
 
-    # ---------------------------------------------------------
-    # Scenario 3:
-    # Restricted account.
+        </div>
+        """
+    )
+
+
+@app.post(
+    "/search",
+    response_class=HTMLResponse
+)
+def search_member(
+    member_id: str = Form(...)
+):
+
+    member = MEMBERS.get(
+        member_id
+    )
+
+    # --------------------------------------------------
+    # Member not found
     #
-    # The automation should not blindly continue into
-    # sensitive account information.
-    # ---------------------------------------------------------
+    # This is an expected business outcome.
+    # --------------------------------------------------
 
-    if member_id == "66666":
+    if not member:
+
         return page(
-            f"""
-            <h1>LegacyBank Admin</h1>
+            """
+            <div class="card">
 
-            <div class="restricted">
+                <div class="card-header">
 
-                <h2 class="error" id="account-restricted">
-                    Account Restricted
-                </h2>
+                    <h1>
+                        Member Search Result
+                    </h1>
 
-                <p>
-                    This member account requires additional
-                    authorization before account details
-                    can be accessed.
-                </p>
+                </div>
 
-                <p>
-                    Status:
-                    <strong id="account-status">
-                        RESTRICTED
-                    </strong>
-                </p>
+                <div class="card-body">
+
+                    <div
+                        class="
+                            notice
+                            notice-error
+                        "
+                    >
+
+                        <h2 id="member-not-found">
+                            Member not found
+                        </h2>
+
+                        <p>
+                            No member record was found
+                            for the supplied Member ID.
+                        </p>
+
+                    </div>
+
+                    <a
+                        id="return-search"
+                        class="back-link"
+                        href="/"
+                    >
+                        &larr; Return to Search
+                    </a>
+
+                </div>
 
             </div>
-
-            <br>
-
-            <a id="return-search" href="/">
-                Return to Search
-            </a>
             """
         )
 
-    # ---------------------------------------------------------
-    # Scenario 4:
-    # Temporary backend/service problem.
+    # --------------------------------------------------
+    # Human-in-the-loop scenario
+    # --------------------------------------------------
+
+    if member_id == "77777":
+
+        return page(
+            f"""
+            <div class="card">
+
+                <div class="card-header">
+
+                    <div class="member-heading">
+
+                        <h1>
+                            Verification Required
+                        </h1>
+
+                        <span
+                            class="
+                                status
+                                status-review
+                            "
+                        >
+                            MANUAL REVIEW
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="card-body">
+
+                    <div
+                        class="
+                            notice
+                            notice-review
+                        "
+                    >
+
+                        <h2 id="manual-review">
+                            Human verification required
+                        </h2>
+
+                        <p>
+                            This member requires manual
+                            approval before account details
+                            can be displayed.
+                        </p>
+
+                        <p>
+                            Automation should pause and
+                            transfer control to an authorized
+                            operator.
+                        </p>
+
+                    </div>
+
+                    <form
+                        method="post"
+                        action="/approve"
+                    >
+
+                        <input
+                            type="hidden"
+                            name="member_id"
+                            value="{member_id}"
+                        />
+
+                        <button
+                            id="human-approve"
+                            class="primary-button"
+                            type="submit"
+                        >
+                            Approve and Continue
+                        </button>
+
+                    </form>
+
+                </div>
+
+            </div>
+            """
+        )
+
+    # --------------------------------------------------
+    # Restricted account scenario
+    # --------------------------------------------------
+
+    if member_id == "66666":
+
+        return page(
+            """
+            <div class="card">
+
+                <div class="card-header">
+
+                    <div class="member-heading">
+
+                        <h1>
+                            Account Access
+                        </h1>
+
+                        <span
+                            id="account-status"
+                            class="
+                                status
+                                status-restricted
+                            "
+                        >
+                            RESTRICTED
+                        </span>
+
+                    </div>
+
+                </div>
+
+                <div class="card-body">
+
+                    <div
+                        class="
+                            notice
+                            notice-error
+                        "
+                    >
+
+                        <h2 id="account-restricted">
+                            Account Restricted
+                        </h2>
+
+                        <p>
+                            Additional authorization is
+                            required before account details
+                            can be accessed.
+                        </p>
+
+                        <p>
+                            Automated processing has been
+                            stopped for this request.
+                        </p>
+
+                    </div>
+
+                    <a
+                        id="return-search"
+                        class="back-link"
+                        href="/"
+                    >
+                        &larr; Return to Search
+                    </a>
+
+                </div>
+
+            </div>
+            """
+        )
+
+    # --------------------------------------------------
+    # Temporary service failure
     #
     # First request fails.
-    # A retry succeeds.
-    # ---------------------------------------------------------
+    # Retry succeeds.
+    # --------------------------------------------------
 
     if member_id == "88888":
 
-        attempt_count = TEMPORARY_FAILURES.get(
-            member_id,
-            0
+        attempt_count = (
+            TEMPORARY_FAILURES.get(
+                member_id,
+                0
+            )
         )
 
         if attempt_count == 0:
 
-            TEMPORARY_FAILURES[member_id] = 1
+            TEMPORARY_FAILURES[
+                member_id
+            ] = 1
 
             return page(
                 f"""
-                <h1>LegacyBank Admin</h1>
+                <div class="card">
 
-                <p class="error" id="temporary-error">
-                    Account service temporarily unavailable
-                </p>
+                    <div class="card-header">
 
-                <p>
-                    Please retry the request.
-                </p>
+                        <h1>
+                            Account Service
+                        </h1>
 
-                <form method="post" action="/search">
+                    </div>
 
-                    <input
-                        type="hidden"
-                        name="member_id"
-                        value="{member_id}"
-                    />
+                    <div class="card-body">
 
-                    <button
-                        id="retry-search"
-                        type="submit"
-                    >
-                        Retry
-                    </button>
+                        <div
+                            class="
+                                notice
+                                notice-temporary
+                            "
+                        >
 
-                </form>
+                            <h2 id="temporary-error">
+                                Temporary Service Issue
+                            </h2>
+
+                            <p>
+                                Account information is
+                                temporarily unavailable.
+                            </p>
+
+                            <p>
+                                This is a recoverable
+                                condition and the request
+                                may be retried.
+                            </p>
+
+                        </div>
+
+                        <form
+                            method="post"
+                            action="/search"
+                        >
+
+                            <input
+                                type="hidden"
+                                name="member_id"
+                                value="{member_id}"
+                            />
+
+                            <button
+                                id="retry-search"
+                                class="secondary-button"
+                                type="submit"
+                            >
+                                Retry Request
+                            </button>
+
+                        </form>
+
+                    </div>
+
+                </div>
                 """
             )
 
-        # Reset after successful retry so the scenario
-        # can be demonstrated again later.
-        TEMPORARY_FAILURES[member_id] = 0
+        TEMPORARY_FAILURES[
+            member_id
+        ] = 0
 
-    # ---------------------------------------------------------
-    # Normal member result.
-    #
-    # This also handles:
-    # 12345 normal account
-    # 67890 alternate account
-    # 11111 negative checking balance
-    # 22222 credit-card balance
-    # 88888 after successful retry
-    # ---------------------------------------------------------
+    # --------------------------------------------------
+    # Normal successful member result
+    # --------------------------------------------------
 
     return member_details_page(
         member_id,
@@ -374,23 +871,58 @@ def search_member(member_id: str = Form(...)):
     )
 
 
-@app.post("/approve", response_class=HTMLResponse)
-def approve_member(member_id: str = Form(...)):
+@app.post(
+    "/approve",
+    response_class=HTMLResponse
+)
+def approve_member(
+    member_id: str = Form(...)
+):
 
-    member = MEMBERS.get(member_id)
+    member = MEMBERS.get(
+        member_id
+    )
 
     if not member:
+
         return page(
             """
-            <h1>LegacyBank Admin</h1>
+            <div class="card">
 
-            <p class="error" id="member-not-found">
-                Member not found
-            </p>
+                <div class="card-header">
 
-            <a id="return-search" href="/">
-                Return to Search
-            </a>
+                    <h1>
+                        Member Search Result
+                    </h1>
+
+                </div>
+
+                <div class="card-body">
+
+                    <div
+                        class="
+                            notice
+                            notice-error
+                        "
+                    >
+
+                        <h2 id="member-not-found">
+                            Member not found
+                        </h2>
+
+                    </div>
+
+                    <a
+                        id="return-search"
+                        class="back-link"
+                        href="/"
+                    >
+                        &larr; Return to Search
+                    </a>
+
+                </div>
+
+            </div>
             """
         )
 
@@ -400,70 +932,179 @@ def approve_member(member_id: str = Form(...)):
     )
 
 
-def member_details_page(member_id, member):
+def member_details_page(
+    member_id,
+    member
+):
 
     checking_class = ""
 
-    if member["checking"].startswith("-"):
-        checking_class = "negative"
+    negative_note = ""
+
+    if member[
+        "checking"
+    ].startswith("-"):
+
+        checking_class = (
+            "negative"
+        )
+
+        negative_note = """
+            <span class="negative-note">
+                Overdrawn
+            </span>
+        """
+
+    status_class = (
+        "status-active"
+    )
+
+    if (
+        member["status"]
+        == "MANUAL REVIEW"
+    ):
+        status_class = (
+            "status-review"
+        )
+
+    if (
+        member["status"]
+        == "RESTRICTED"
+    ):
+        status_class = (
+            "status-restricted"
+        )
 
     return page(
         f"""
-        <h1>Member Details</h1>
+        <div class="card">
 
-        <div class="result">
+            <div class="card-header">
 
-            <p>
-                Member ID:
-                <span id="member-id-result">
-                    {member_id}
-                </span>
-            </p>
+                <div class="member-heading">
 
-            <p>
-                Name:
-                <span id="member-name">
-                    {member["name"]}
-                </span>
-            </p>
+                    <h1>
+                        Member Details
+                    </h1>
 
-            <p>
-                Status:
-                <span id="account-status">
-                    {member["status"]}
-                </span>
-            </p>
+                    <span
+                        id="account-status"
+                        class="
+                            status
+                            {status_class}
+                        "
+                    >
+                        {member["status"]}
+                    </span>
 
-            <p>
-                Checking:
-                <span
-                    id="checking-balance"
-                    class="{checking_class}"
+                </div>
+
+            </div>
+
+            <div class="card-body">
+
+                <div class="member-info">
+
+                    <div>
+
+                        <div class="info-label">
+                            Member ID
+                        </div>
+
+                        <div
+                            id="member-id-result"
+                            class="info-value"
+                        >
+                            {member_id}
+                        </div>
+
+                    </div>
+
+                    <div>
+
+                        <div class="info-label">
+                            Member Name
+                        </div>
+
+                        <div
+                            id="member-name"
+                            class="info-value"
+                        >
+                            {member["name"]}
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="balances-title">
+                    Account Balances
+                </div>
+
+                <div class="balance-row">
+
+                    <span class="balance-name">
+                        Checking
+                    </span>
+
+                    <div>
+
+                        <span
+                            id="checking-balance"
+                            class="
+                                balance-value
+                                {checking_class}
+                            "
+                        >
+                            {member["checking"]}
+                        </span>
+
+                        {negative_note}
+
+                    </div>
+
+                </div>
+
+                <div class="balance-row">
+
+                    <span class="balance-name">
+                        Savings
+                    </span>
+
+                    <span
+                        id="savings-balance"
+                        class="balance-value"
+                    >
+                        {member["savings"]}
+                    </span>
+
+                </div>
+
+                <div class="balance-row">
+
+                    <span class="balance-name">
+                        Credit Card Balance
+                    </span>
+
+                    <span
+                        id="credit-card-balance"
+                        class="balance-value"
+                    >
+                        {member["credit_card"]}
+                    </span>
+
+                </div>
+
+                <a
+                    id="return-search"
+                    class="back-link"
+                    href="/"
                 >
-                    {member["checking"]}
-                </span>
-            </p>
+                    &larr; Return to Search
+                </a>
 
-            <p>
-                Savings:
-                <span id="savings-balance">
-                    {member["savings"]}
-                </span>
-            </p>
-
-            <p>
-                Credit Card Balance:
-                <span id="credit-card-balance">
-                    {member["credit_card"]}
-                </span>
-            </p>
+            </div>
 
         </div>
-
-        <br>
-
-        <a id="return-search" href="/">
-            Return to Search
-        </a>
         """
     )
