@@ -2,85 +2,93 @@
 
 This project is a small prototype of an AI agent that can learn how to complete a task on a web application and then repeat the same task later without needing the AI again.
 
-For the demo, I built a simple **LegacyBank Admin** application. The task is straightforward:
+For the demo, I built a synthetic **LegacyBank Operations** application that represents an internal banking system without an API.
+
+The main task is:
 
 > Find the savings balance for a member using their member ID.
 
-The interesting part is how the system learns and reuses that workflow.
+The project demonstrates LLM-driven discovery, reusable capability artifacts, deterministic replay, structured error handling, safety controls, evidence collection, and same-session human handoff.
 
 ## How it works
 
-There are two main parts: **discovery** and **replay**.
+There are two main execution paths: **discovery** and **replay**.
 
-During discovery, Gemini looks at the current webpage and decides what action should happen next. Playwright performs that action in the browser.
-
-For example:
+During discovery, Gemini observes the current webpage and decides what action should happen next. Before execution, the action is checked by the safety layer. Playwright then performs the action in the live browser.
 
 ```text
-Goal: Find the savings balance for member 77777
-
-Gemini observes the page
-        ↓
-Fill the member ID
-        ↓
-Click Search
-        ↓
-Observe the next page
-        ↓
-Extract the savings balance
+Goal
+  ↓
+Observe page
+  ↓
+Gemini decides next action
+  ↓
+Safety check
+  ↓
+Playwright executes
+  ↓
+Observe again
+  ↓
+Success
+  ↓
+Capability JSON
 ```
 
-Once the workflow succeeds, the system saves it as a structured JSON capability.
+A successful discovery is converted into a structured, versioned capability instead of saving the raw LLM conversation as the reusable workflow.
 
-During replay, Gemini is not used at all. The saved capability is loaded and Playwright follows the recorded steps directly.
+Replay follows a different path:
 
 ```text
-Discovery
-
-Goal → Gemini → Playwright → LegacyBank
-                         ↓
-                  Capability JSON
-
-
-Replay
-
-Input → Capability JSON → Playwright → Result
+Runtime Input
+     ↓
+Capability JSON
+     ↓
+Safety checks
+     ↓
+Playwright
+     ↓
+Checkpoint
+     ↓
+Structured Result
 ```
 
-This means the expensive and less deterministic AI reasoning is used to discover the workflow, while repeated executions can stay predictable.
+Gemini is not used during replay.
+
+This lets the system use flexible LLM reasoning to discover a workflow once while keeping repeated executions predictable and easier to debug.
 
 ## Human handoff
 
-I also wanted to handle cases where automation cannot continue by itself.
+Member `77777` demonstrates a human-in-the-loop workflow.
 
-Member `77777` is a special demo case that requires human verification.
+After the agent searches for this member, LegacyBank displays a manual verification requirement.
 
-When the agent reaches that page, it stops and asks for human help:
+The agent pauses and creates a handoff request containing information such as:
 
 ```text
-HUMAN HANDOFF REQUESTED
-
-Goal: Find the savings balance
-Reason: LegacyBank requires human verification
+Goal
+Current step
+Reason for escalation
 ```
 
-The browser stays open.
+The same Playwright browser remains open.
 
-The human clicks **Approve and Continue** in that same browser session and then presses Enter in the terminal.
+The human clicks **Approve and Continue** in that existing browser session and then presses Enter in the terminal.
 
-The agent gets control back, observes the updated page, and continues from where it stopped.
+Control returns to the agent, which observes the updated page and continues the workflow.
 
-The handoff is also recorded under the `evidence/` directory.
+A structured handoff record is saved under `evidence/`.
 
 ## Capability artifact
 
-After a successful discovery, the reusable workflow is saved here:
+After successful discovery, the reusable workflow is saved to:
 
 ```text
 artifacts/discovered_get_savings_balance.json
 ```
 
-A simplified example looks like this:
+The current capability is version `1.1`.
+
+A simplified example is:
 
 ```json
 {
@@ -93,12 +101,19 @@ A simplified example looks like this:
       "required": true
     }
   ],
+  "outputs": [
+    {
+      "name": "savings_balance",
+      "type": "string"
+    }
+  ],
   "steps": [
     {
       "action": "fill",
       "target": {
         "primary": "#member-id",
-        "strategy": "css_id"
+        "strategy": "css_id",
+        "fallback": null
       },
       "value": "{{member_id}}"
     },
@@ -106,86 +121,164 @@ A simplified example looks like this:
       "action": "click",
       "target": {
         "primary": "#search-button",
-        "strategy": "css_id"
+        "strategy": "css_id",
+        "fallback": null
       }
     },
     {
       "action": "extract",
       "target": {
         "primary": "#savings-balance",
-        "strategy": "css_id"
+        "strategy": "css_id",
+        "fallback": null
       },
       "output": "savings_balance"
     }
-  ]
+  ],
+  "success_condition": {
+    "target": {
+      "primary": "#savings-balance",
+      "strategy": "css_id",
+      "fallback": null
+    },
+    "condition": "visible"
+  }
 }
 ```
 
-The member ID is a parameter instead of being hardcoded into the workflow. Because of that, a workflow discovered with one member can be replayed with another member.
+The member ID is represented as `{{member_id}}` instead of being hardcoded.
 
-The artifact is also versioned so its structure can evolve over time.
+Because of this, a capability discovered using one member can be replayed with another member ID.
+
+The artifact contains typed inputs and outputs, ordered actions, target information, and an explicit success condition.
 
 ## Deterministic replay
 
-Replay is intentionally simple.
+Replay loads the saved capability and executes the recorded steps directly with Playwright.
 
-It loads the capability, substitutes the runtime input, and executes the recorded steps with Playwright.
+There are no Gemini decisions during replay.
 
-No Gemini request is made during replay.
-
-Run it with:
+A member ID can be passed from the command line:
 
 ```bash
-python -m app.replay
+python -m app.replay 12345
 ```
 
-A successful result looks like:
+A successful runtime result looks like:
 
 ```json
 {
   "status": "success",
   "success": true,
   "outputs": {
-    "savings_balance": "$8,725.50"
+    "savings_balance": "$4,350.00"
   }
 }
 ```
 
-The replay also checks the expected success condition before reporting success.
+Before reporting success, replay verifies the capability's expected success condition.
 
-## Error handling
+Runtime output can be returned to the caller, while persisted evidence redacts sensitive output values.
 
-Not every run should be treated as either success or a crash.
+## Replay scenarios
 
-For example, member `99999` does not exist.
+The synthetic LegacyBank application contains several scenarios for exercising different execution paths.
 
-The application returns:
+### Normal success
+
+```bash
+python -m app.replay 12345
+```
+
+The workflow completes normally and extracts the savings balance.
+
+### Recoverable temporary error
+
+```bash
+python -m app.replay 88888
+```
+
+The first account lookup displays a temporary service issue.
+
+Replay recognizes the recoverable state, performs a bounded retry using the application's retry control, and continues the deterministic workflow.
+
+The step log records the recoverable condition, recovery action, and recovery status.
+
+### Restricted account
+
+```bash
+python -m app.replay 66666
+```
+
+The application returns an account restriction.
+
+Replay does not continue blindly. It returns a structured result with:
+
+```text
+status: escalation_required
+```
+
+This represents a condition that requires additional authorization rather than a normal automation failure.
+
+### Member not found
+
+```bash
+python -m app.replay 99999
+```
+
+LegacyBank displays:
 
 ```text
 Member not found
 ```
 
-The replay engine recognizes this as a normal business outcome and returns a structured result instead of throwing an application error.
+This is treated as an expected business outcome.
 
-For temporary browser timeouts, the executor retries the operation once.
+Replay returns:
 
-If the expected UI element still cannot be found, the run becomes a hard failure. The result includes the failed step, expected target, and error information.
+```text
+status: business_outcome
+```
 
-For debugging, the system also saves a screenshot and DOM snapshot when a hard failure happens.
+instead of crashing.
+
+## Error handling
+
+Replay distinguishes between successful execution, expected business outcomes, recoverable conditions, escalation conditions, and hard failures.
+
+A temporary service issue can be retried in a bounded way.
+
+A restricted account stops automated processing and returns an escalation result.
+
+A missing member returns a business outcome.
+
+If an expected UI target still cannot be found or another unrecoverable Playwright error occurs, replay returns a structured `hard_failure`.
+
+Failure information includes the failed step, expected target, observed problem, and error information.
+
+For richer debugging evidence, hard failures also save a screenshot and DOM snapshot.
 
 ## Safety
 
-The agent is intentionally restricted.
+The agent is intentionally restricted to the local synthetic application.
 
-It can only operate on the local demo application:
+Allowed host:
 
 ```text
 127.0.0.1:8000
 ```
 
-Only known routes and supported browser actions are allowed.
+Only known application routes and supported browser actions are allowed.
 
-Actions such as these are explicitly treated as risky and blocked:
+Supported browser actions include:
+
+```text
+fill
+click
+extract
+```
+
+Examples of risky actions that are explicitly blocked include:
 
 ```text
 transfer_money
@@ -193,23 +286,57 @@ submit_payment
 delete
 ```
 
-Runtime member IDs are redacted from persisted replay logs:
+Safety checks are applied before browser actions and around navigation-sensitive execution paths.
+
+Runtime member IDs are redacted from persisted replay evidence.
+
+Persisted extracted output values are also redacted:
 
 ```json
 {
-  "member_id": "[REDACTED]"
+  "outputs": {
+    "savings_balance": "[REDACTED]"
+  }
 }
 ```
 
-The bank application and all member information used in this project are synthetic test data.
+Before hard-failure screenshots or DOM snapshots are stored, known member information and balance elements are masked.
+
+All members, account information, and balances in LegacyBank are synthetic test data. No real banking credentials or customer information are used.
 
 ## Evidence
 
-The `evidence/` directory contains examples from actual runs.
+The `evidence/` directory contains saved examples from actual runs.
 
-It includes successful replay results, human handoff records, business outcomes, hard failure results, screenshots, and DOM snapshots.
+Evidence can include:
 
-This makes it possible to see what happened during a run without depending only on terminal output.
+- discovery execution logs
+- deterministic replay results
+- capability examples
+- human handoff records
+- business outcomes
+- recoverable error information
+- hard failure results
+- failure screenshots
+- failure DOM snapshots
+
+This provides a reviewable record of what the system did without depending only on terminal output.
+
+## Demo scenarios
+
+The local application includes synthetic member records for testing different behaviors.
+
+| Member | Scenario |
+|---|---|
+| `12345` | Normal successful account |
+| `11111` | Negative checking balance |
+| `22222` | Credit card balance |
+| `77777` | Human verification / handoff |
+| `88888` | Temporary recoverable service error |
+| `66666` | Restricted account |
+| `99999` | Member not found |
+
+The additional account data is only used to make the local legacy application behave more like a real internal system.
 
 ## Project structure
 
@@ -224,7 +351,7 @@ interface-ai-takehome/
 │   └── handoff.py     # Human handoff
 │
 ├── demo_app/
-│   └── main.py        # Local LegacyBank application
+│   └── main.py        # Synthetic LegacyBank application
 │
 ├── artifacts/         # Saved capabilities
 ├── evidence/          # Run evidence and failure data
@@ -264,7 +391,7 @@ source .venv/bin/activate
 python -m uvicorn demo_app.main:app --reload --port 8000
 ```
 
-The application will run locally at:
+The application runs locally at:
 
 ```text
 http://127.0.0.1:8000
@@ -279,28 +406,54 @@ source .venv/bin/activate
 python -m app.agent
 ```
 
-A browser opens and Gemini starts deciding the actions.
+A browser opens and Gemini begins the observe-decide-act loop against the live application.
 
-The current demo uses member `77777`, which intentionally triggers the human handoff.
+The current discovery demo uses member `77777`, which intentionally triggers human handoff.
 
-When asked for human verification:
+When human verification is requested:
 
-1. Click **Approve and Continue** in the browser.
+1. Click **Approve and Continue** in the open browser.
 2. Return to the terminal.
 3. Press Enter.
 
-The agent then continues in the same browser session.
+The agent then resumes in the same browser session.
 
-After a successful discovery, the capability is written to:
+After successful discovery, the capability is written to:
 
 ```text
 artifacts/discovered_get_savings_balance.json
 ```
 
+Discovery evidence is also written under:
+
+```text
+evidence/
+```
+
 ### 5. Run deterministic replay
 
+Normal successful replay:
+
 ```bash
-python -m app.replay
+python -m app.replay 12345
+```
+
+Recoverable temporary error:
+
+```bash
+python -m app.replay 88888
+```
+
+Restricted account:
+
+```bash
+python -m app.replay 66666
+```
+
+Expected business outcome:
+
+```bash
+python -m app.replay 99999
 ```
 
 Replay loads the saved capability and performs the workflow without asking Gemini what to do.
@@ -310,16 +463,16 @@ Replay loads the saved capability and performs the workflow without asking Gemin
 The project uses:
 
 - Python
-- FastAPI for the demo application
-- Playwright for browser automation
-- Gemini 3.6 Flash for discovery
-- Pydantic for typed capability models
-- JSON for capabilities and run evidence
+- FastAPI
+- Playwright
+- Gemini 3.6 Flash
+- Pydantic
+- JSON capability and evidence artifacts
 
 ## A note about Gemini limits
 
-The discovery step requires a Gemini API key.
+Discovery requires a Gemini API key.
 
-Free-tier Gemini accounts can occasionally return quota or availability errors. This only affects discovery.
+API availability and quota limits can occasionally affect the discovery run.
 
-Once a capability has been created, replay does not depend on Gemini and can continue running deterministically.
+This does not affect deterministic replay after a capability has already been created because replay does not make Gemini decisions.
